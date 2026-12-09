@@ -66,7 +66,7 @@ summary{color:#666;cursor:pointer}
 
 <div id="vCauta">
 <form id="f">
-<input id="q" placeholder="ex: vreau reteta pentru gogosi" autocomplete="off" required>
+<input id="q" placeholder="ex: vreau reteta pentru gogosi" autocomplete="off" maxlength="200" required>
 <button id="btn">Cauta</button>
 </form>
 <p id="stare" class="meta"></p>
@@ -93,6 +93,12 @@ summary{color:#666;cursor:pointer}
 <button>Salveaza</button>
 <p id="cstare" class="ok"></p>
 </form>
+<div class="acc">
+<button type="button" id="verifica">Verifica conexiunea</button>
+<button type="button" id="backup">Salveaza backup</button>
+<button type="button" id="restaureaza">Restaureaza backup</button>
+<button type="button" id="stergeTot" class="sec">Sterge toate datele</button>
+</div>
 </details>
 </div>
 
@@ -225,6 +231,7 @@ async function apeleaza(body) {
       const r = await trimite(model, body);
       const corp = await r.text();
       if (r.ok) return corp;
+      if (corp.includes('limita zilnica')) throw new Error('ai atins limita zilnica de cautari. Incearca maine.');
       ultima = 'Eroare ' + r.status + ': ' + corp.slice(0, 200);
       if (![404, 429, 503].includes(r.status)) throw new Error(ultima);
     }
@@ -449,9 +456,12 @@ $('#imp').onchange = async e => {
   if (!f) return;
   try {
     const date = JSON.parse(await f.text());
-    if (!Array.isArray(date)) throw new Error('fisierul nu contine o lista de retete');
+    const retete = Array.isArray(date) ? date : (date.istoric || null);
+    if (!Array.isArray(retete)) throw new Error('fisierul nu contine retete');
+    if (Array.isArray(date.lista)) { lista_cump = date.lista; salveazaLista(); }
+    if (date.pref) localStorage.setItem(PREF, date.pref);
     let adaugate = 0;
-    for (const x of date) {
+    for (const x of retete) {
       if (!x || !x.rec || !x.rec.title || !Array.isArray(x.rec.ingredients) || !Array.isArray(x.rec.steps)) continue;
       const id = x.id || uid();
       if (istoric.some(y => y.id === id)) continue;
@@ -531,6 +541,52 @@ $('#cf').onsubmit = e => {
   $('#cheie').value = '';
   arataSetari();
   $('#cstare').textContent = 'Salvat. ' + $('#cstare').textContent;
+};
+
+// ---------- Verificare, backup, stergere ----------
+async function verifica() {
+  const cs = $('#cstare');
+  cs.textContent = 'Verific...';
+  try {
+    const r = await fetch((localStorage.getItem(PKEY) || PROXY_IMPLICIT).trim());
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error('raspuns neasteptat ' + r.status);
+    cs.textContent = `Conexiune OK. Cautari azi: ${d.folosite} din ${d.limita}.`;
+  } catch (e) {
+    cs.textContent = 'Eroare la verificare: ' + e.message;
+  }
+}
+
+async function faBackup() {
+  const continut = JSON.stringify({
+    versiune: 2,
+    data: new Date().toISOString(),
+    istoric,
+    lista: lista_cump,
+    pref: localStorage.getItem(PREF) || ''
+  }, null, 2);
+  const nume = 'retete-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  const fisier = new File([continut], nume, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [fisier] })) {
+    try {
+      await navigator.share({ files: [fisier], title: 'Backup retete' });
+      setStare('Backup trimis.');
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  descarca(nume, continut, 'application/json');
+  setStare('Backup descarcat. Salveaza-l in Files (iCloud Drive) sau in Google Drive.');
+}
+
+$('#verifica').onclick = verifica;
+$('#backup').onclick = faBackup;
+$('#restaureaza').onclick = () => $('#imp').click();
+$('#stergeTot').onclick = () => {
+  if (!confirm('Stergi toate retetele, lista, preferintele si setarile?')) return;
+  [KEY, PKEY, PREF, DB, LST].forEach(k => localStorage.removeItem(k));
+  location.reload();
 };
 
 // ---------- Pornire ----------
