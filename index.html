@@ -118,6 +118,8 @@ summary{color:#666;cursor:pointer}
 <script>
 const KEY = 'retete_cheie', PKEY = 'retete_proxy', PREF = 'retete_pref', DB = 'retete_istoric', LST = 'retete_lista';
 const MODELE = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
+// Proxy-ul e public, dar cheia Gemini sta doar in Cloudflare
+const PROXY_IMPLICIT = 'https://retete-proxy.acidburn11.workers.dev';
 const SYSTEM = `Esti un asistent de bucatarie. Raspunzi DOAR cu un obiect JSON valid, fara alt text, cu campurile:
 title (string: numele retetei, in limba cererii),
 wiki_title (string: numele standard al preparatului in engleza, pentru imagine pe Wikipedia),
@@ -199,7 +201,7 @@ function descarca(nume, continut, tip) {
 
 // ---------- API ----------
 function trimite(model, body) {
-  const proxy = (localStorage.getItem(PKEY) || '').trim();
+  const proxy = (localStorage.getItem(PKEY) || PROXY_IMPLICIT).trim();
   if (proxy) {
     return fetch(proxy, {
       method: 'POST',
@@ -515,8 +517,7 @@ $('#nLista').onclick = () => arataView('lista');
 function arataSetari() {
   $('#proxy').value = localStorage.getItem(PKEY) || '';
   $('#pref').value = localStorage.getItem(PREF) || '';
-  $('#cstare').textContent = (localStorage.getItem(KEY) ? 'Cheie salvata. ' : 'Nu exista cheie salvata. ') +
-    (localStorage.getItem(PKEY) ? 'Proxy activ.' : 'Fara proxy.');
+  $('#cstare').textContent = 'Proxy activ.';
 }
 
 $('#cf').onsubmit = e => {
@@ -535,10 +536,6 @@ $('#cf').onsubmit = e => {
 // ---------- Pornire ----------
 randeaza();
 arataSetari();
-if (!localStorage.getItem(KEY) && !localStorage.getItem(PKEY)) {
-  setStare('Pune cheia API sau adresa proxy in Setari (jos).');
-  $('#setari').open = true;
-}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
