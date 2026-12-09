@@ -9,24 +9,32 @@
 <title>Retete</title>
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#fff8f0;color:#222;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 main{max-width:640px;margin:0 auto;padding:16px}
 h1{font-size:1.6rem;margin:8px 0 12px}
 h2.sec-t{font-size:1.1rem;margin:28px 0 8px}
 form{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 input{flex:1;min-width:0;font-size:17px;padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff}
+input[type=checkbox]{flex:none;width:20px;height:20px;padding:0;margin:4px 0 0}
 button{font-size:16px;padding:12px 16px;border:0;border-radius:12px;background:#e07a1f;color:#fff;cursor:pointer}
 button:disabled{opacity:.6}
 button.sec{background:#eee;color:#333;margin-top:12px}
+.nav{display:flex;gap:8px;margin-top:8px}
+.nav button{background:#eee;color:#333;font-size:15px;padding:10px 14px;margin:0}
+.nav button.on{background:#e07a1f;color:#fff}
 .meta{color:#777;font-size:14px;margin:8px 0}
-.err{color:#c33;font-size:15px;margin:12px 0}
 .ok{color:#2a7a3a;font-size:15px;margin:8px 0;width:100%}
 .card{background:#fff;border-radius:16px;padding:16px;margin-top:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .card img{width:100%;border-radius:12px;max-height:260px;object-fit:cover}
 .card h2{margin:12px 0 4px;font-size:1.3rem}
+.porti{display:flex;align-items:center;gap:12px;margin:8px 0;font-size:16px}
+.porti button{padding:4px 14px;font-size:20px;background:#eee;color:#333;margin:0}
 h3{font-size:1rem;margin:16px 0 4px}
 ul,ol{padding-left:20px;margin:0}
 li{margin:6px 0;line-height:1.4}
+ul.ing{list-style:none;padding-left:0}
+ul.ing li{display:flex;gap:10px;align-items:flex-start}
 .hist{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #eee;cursor:pointer}
 .hist img,.ph{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;background:#f0e4d4;display:flex;align-items:center;justify-content:center;font-size:24px}
 .hist small{color:#888;font-size:13px}
@@ -37,39 +45,78 @@ li{margin:6px 0;line-height:1.4}
 .tabs button.on{background:#e07a1f;color:#fff}
 .acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .acc button{background:#eee;color:#333;font-size:14px;padding:8px 12px;margin:0}
+.lista-it{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #eee}
+.lista-it.done span{text-decoration:line-through;color:#999}
 details{margin-top:24px}
 summary{color:#666;cursor:pointer}
+#gatit{position:fixed;inset:0;background:#fff8f0;padding:20px;display:none;flex-direction:column;overflow:auto;z-index:10}
+#gatit.on{display:flex}
+#gatit .pas{font-size:1.6rem;line-height:1.5;margin:16px 0;flex:1}
+#gatit .nav2{display:flex;gap:10px}
+#gatit .nav2 button{flex:1}
 </style>
 </head>
 <body>
 <main>
 <h1>Retete</h1>
+<div class="nav">
+<button id="nCauta" class="on">Cauta</button>
+<button id="nLista">Lista cumparaturi</button>
+</div>
+
+<div id="vCauta">
 <form id="f">
 <input id="q" placeholder="ex: vreau reteta pentru gogosi" autocomplete="off" required>
 <button id="btn">Cauta</button>
 </form>
 <p id="stare" class="meta"></p>
 <section id="rezultat"></section>
+
 <h2 class="sec-t">Istoric</h2>
+<input id="cautaIst" placeholder="Filtreaza dupa nume sau ingredient" autocomplete="off">
 <div class="tabs"><button id="tt" class="on">Toate</button><button id="tf">Favorite</button></div>
 <div id="istoric"></div>
 <div class="acc">
 <button id="expj">Exporta JSON</button>
 <button id="expt">Exporta TXT</button>
+<button id="impb">Importa JSON</button>
 <button id="sterge" class="sec">Sterge istoricul</button>
 </div>
+<input id="imp" type="file" accept="application/json,.json" hidden>
+
 <details id="setari">
 <summary>Setari</summary>
 <form id="cf">
-<input id="cheie" type="password" placeholder="Cheie API Google Gemini (AIza...)" autocomplete="off">
+<input id="cheie" type="password" placeholder="Cheie API Gemini (AIza...), daca nu folosesti proxy" autocomplete="off">
+<input id="proxy" placeholder="Adresa proxy (optional)" autocomplete="off">
+<input id="pref" placeholder="Preferinte, ex: fara lactate, vegetarian" autocomplete="off">
 <button>Salveaza</button>
 <p id="cstare" class="ok"></p>
 </form>
 </details>
+</div>
+
+<div id="vLista" hidden>
+<div class="acc">
+<button id="lstergeBif">Sterge bifatele</button>
+<button id="lgoleste" class="sec">Goleste lista</button>
+</div>
+<div id="lstLista"></div>
+</div>
 </main>
+
+<div id="gatit">
+<div><button id="gInchide" class="sec" style="margin-top:0">Inchide</button></div>
+<p id="gTitlu" class="meta"></p>
+<p id="gPas" class="pas"></p>
+<div class="nav2">
+<button id="gInapoi" class="sec" style="margin-top:0">Inapoi</button>
+<button id="gInainte">Urmatorul</button>
+</div>
+</div>
+
 <script>
-const KEY = 'retete_cheie', DB = 'retete_istoric';
-// Modele in ordinea preferintei; daca unul e aglomerat sau lipseste, se trece la urmatorul
+const KEY = 'retete_cheie', PKEY = 'retete_proxy', PREF = 'retete_pref', DB = 'retete_istoric', LST = 'retete_lista';
 const MODELE = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
 const SYSTEM = `Esti un asistent de bucatarie. Raspunzi DOAR cu un obiect JSON valid, fara alt text, cu campurile:
 title (string: numele retetei, in limba cererii),
@@ -85,9 +132,13 @@ Reguli obligatorii:
 - Daca cererea este in romana, scrie fara diacritice.`;
 
 let istoric = JSON.parse(localStorage.getItem(DB) || '[]');
+let lista_cump = JSON.parse(localStorage.getItem(LST) || '[]');
 let filtru = 'toate';
+let gItem = null, gPas = 0, wl = null;
+
 const $ = s => document.querySelector(s);
 const setStare = t => $('#stare').textContent = t;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -103,22 +154,76 @@ function el(tag, attrs = {}, ...kids) {
   return n;
 }
 
-function salveaza() {
-  localStorage.setItem(DB, JSON.stringify(istoric.slice(0, 200)));
+function salveaza() { localStorage.setItem(DB, JSON.stringify(istoric.slice(0, 300))); }
+function salveazaLista() { localStorage.setItem(LST, JSON.stringify(lista_cump)); }
+
+function factor(it) {
+  const base = Number(it.rec.servings) || 1;
+  return (Number(it.porti) || base) / base;
 }
 
-async function apeleaza(cheie, body) {
+function cantitate(v, unit) {
+  if (!isFinite(v)) return String(v);
+  if (unit === 'buc') return String(Math.max(1, Math.round(v)));
+  if (v >= 100) return String(Math.round(v));
+  if (v >= 10) return String(Math.round(v * 10) / 10);
+  return String(Math.round(v * 100) / 100);
+}
+
+function linieIng(i, f) {
+  return `${cantitate(Number(i.qty) * f, i.unit)} ${i.unit} ${i.name}`;
+}
+
+function textReteta(it) {
+  const rec = it.rec, f = factor(it);
+  const linii = [rec.title, `Portii: ${it.porti || rec.servings} | Pregatire: ${rec.prep_min} min | Gatire: ${rec.cook_min} min`, '', 'Ingrediente:'];
+  for (const i of rec.ingredients) linii.push('- ' + linieIng(i, f));
+  linii.push('', 'Mod de preparare:');
+  rec.steps.forEach((s, n) => linii.push(`${n + 1}. ${s}`));
+  if (rec.notes) linii.push('', 'Note: ' + rec.notes);
+  return linii.join('\n');
+}
+
+function numeFisier(t) {
+  return t.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 60) || 'reteta';
+}
+
+function descarca(nume, continut, tip) {
+  const url = URL.createObjectURL(new Blob([continut], { type: tip + ';charset=utf-8' }));
+  const a = el('a', { href: url, download: nume });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// ---------- API ----------
+function trimite(model, body) {
+  const proxy = (localStorage.getItem(PKEY) || '').trim();
+  if (proxy) {
+    return fetch(proxy, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model, body: JSON.parse(body) })
+    });
+  }
+  const cheie = (localStorage.getItem(KEY) || '').trim();
+  if (!cheie) throw new Error('nu ai salvat cheia API sau adresa proxy in Setari');
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': cheie },
+    body
+  });
+}
+
+async function apeleaza(body) {
   let ultima = 'nu am primit raspuns';
   for (let runda = 0; runda < 2; runda++) {
     for (const model of MODELE) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': cheie },
-        body
-      });
+      const r = await trimite(model, body);
       const corp = await r.text();
       if (r.ok) return corp;
-      ultima = 'Gemini ' + r.status + ': ' + corp.slice(0, 200);
+      ultima = 'Eroare ' + r.status + ': ' + corp.slice(0, 200);
       if (![404, 429, 503].includes(r.status)) throw new Error(ultima);
     }
     if (runda === 0) {
@@ -130,14 +235,14 @@ async function apeleaza(cheie, body) {
 }
 
 async function genereaza(q) {
-  const cheie = localStorage.getItem(KEY);
-  if (!cheie) throw new Error('nu ai salvat cheia API in Setari');
+  const pref = (localStorage.getItem(PREF) || '').trim();
+  const sistem = SYSTEM + (pref ? `\nPreferinte utilizator (respecta-le strict): ${pref}.` : '');
   const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: SYSTEM }] },
+    systemInstruction: { parts: [{ text: sistem }] },
     contents: [{ role: 'user', parts: [{ text: q }] }],
     generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000 }
   });
-  const corp = await apeleaza(cheie, body);
+  const corp = await apeleaza(body);
   const d = JSON.parse(corp);
   const txt = (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
   if (!txt.includes('{')) throw new Error('raspuns gol de la model');
@@ -155,50 +260,103 @@ async function imagine(titlu) {
   }
 }
 
+// ---------- Cautare si reteta ----------
+function schimbaPorti(it, d) {
+  const base = Number(it.rec.servings) || 1;
+  it.porti = Math.min(40, Math.max(1, (Number(it.porti) || base) + d));
+  salveaza();
+  afiseaza(it);
+}
+
+function adaugaLista() {
+  const texte = [...$('#ingLista').querySelectorAll('li')]
+    .filter(li => li.querySelector('input').checked)
+    .map(li => li.querySelector('span').textContent);
+  if (!texte.length) { setStare('Nu ai bifat niciun ingredient.'); return; }
+  const titlu = $('#ingLista').dataset.titlu || '';
+  for (const t of texte) lista_cump.push({ id: uid(), text: `${t} (${titlu})`, done: false });
+  salveazaLista();
+  setStare(`Adaugat in lista: ${texte.length} ingrediente.`);
+}
+
 function afiseaza(it) {
   const r = $('#rezultat');
   r.replaceChildren();
-  const rec = it.rec;
+  const rec = it.rec, f = factor(it);
   const card = el('div', { class: 'card' });
   if (it.img) card.append(el('img', { src: it.img, alt: '' }));
   card.append(el('h2', {}, rec.title));
-  card.append(el('div', { class: 'meta' }, `Portii: ${rec.servings} · Pregatire: ${rec.prep_min} min · Gatire: ${rec.cook_min} min`));
+  card.append(el('div', { class: 'meta' }, `Pregatire: ${rec.prep_min} min · Gatire: ${rec.cook_min} min`));
+  card.append(el('div', { class: 'porti' },
+    el('span', {}, 'Portii:'),
+    el('button', { onclick: () => schimbaPorti(it, -1) }, '−'),
+    el('strong', {}, String(it.porti || rec.servings)),
+    el('button', { onclick: () => schimbaPorti(it, 1) }, '+')));
   card.append(el('h3', {}, 'Ingrediente'));
-  card.append(el('ul', {}, ...rec.ingredients.map(i => el('li', {}, `${i.qty} ${i.unit} ${i.name}`))));
+  const ul = el('ul', { class: 'ing', id: 'ingLista', 'data-titlu': rec.title },
+    ...rec.ingredients.map(i => el('li', {},
+      el('input', { type: 'checkbox', checked: 'checked' }),
+      el('span', {}, linieIng(i, f)))));
+  card.append(ul);
   card.append(el('h3', {}, 'Mod de preparare'));
   card.append(el('ol', {}, ...rec.steps.map(s => el('li', {}, s))));
   if (rec.notes) card.append(el('p', { class: 'meta' }, rec.notes));
   card.append(el('div', { class: 'acc' },
+    el('button', { onclick: () => adaugaLista() }, 'Adauga bifatele in lista'),
+    el('button', { onclick: () => deschideGatit(it) }, 'Mod gatit'),
     el('button', { onclick: () => { it.fav = !it.fav; salveaza(); afiseaza(it); randeaza(); } },
       it.fav ? '★ Scoate din favorite' : '☆ Adauga la favorite'),
-    el('button', { onclick: () => descarca(numeFisier(rec.title) + '.txt', textReteta(rec), 'text/plain') }, 'Descarca TXT')));
+    el('button', { onclick: () => descarca(numeFisier(rec.title) + '.txt', textReteta(it), 'text/plain') }, 'Descarca TXT')));
   r.append(card);
 }
 
-function numeFisier(t) {
-  return t.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 60) || 'reteta';
+// ---------- Mod gatit ----------
+async function tineEcranul(on) {
+  try {
+    if (on && 'wakeLock' in navigator) wl = await navigator.wakeLock.request('screen');
+    else if (!on && wl) { await wl.release(); wl = null; }
+  } catch {}
 }
 
-function textReteta(rec) {
-  const linii = [rec.title, `Portii: ${rec.servings} | Pregatire: ${rec.prep_min} min | Gatire: ${rec.cook_min} min`, '', 'Ingrediente:'];
-  for (const i of rec.ingredients) linii.push(`- ${i.qty} ${i.unit} ${i.name}`);
-  linii.push('', 'Mod de preparare:');
-  rec.steps.forEach((s, n) => linii.push(`${n + 1}. ${s}`));
-  if (rec.notes) linii.push('', 'Note: ' + rec.notes);
-  return linii.join('\n');
+function deschideGatit(it) {
+  gItem = it;
+  gPas = 0;
+  $('#gatit').classList.add('on');
+  tineEcranul(true);
+  arataPas();
 }
 
-function descarca(nume, continut, tip) {
-  const url = URL.createObjectURL(new Blob([continut], { type: tip + ';charset=utf-8' }));
-  const a = el('a', { href: url, download: nume });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+function inchideGatit() {
+  $('#gatit').classList.remove('on');
+  gItem = null;
+  tineEcranul(false);
 }
 
-function lista() {
-  return filtru === 'fav' ? istoric.filter(x => x.fav) : istoric;
+function arataPas() {
+  const pasi = gItem.rec.steps;
+  $('#gTitlu').textContent = `${gItem.rec.title} · pasul ${gPas + 1} din ${pasi.length}`;
+  $('#gPas').textContent = pasi[gPas] || '';
+  $('#gInapoi').disabled = gPas === 0;
+  $('#gInainte').textContent = gPas >= pasi.length - 1 ? 'Gata' : 'Urmatorul';
+}
+
+$('#gInchide').onclick = inchideGatit;
+$('#gInapoi').onclick = () => { if (gPas > 0) { gPas--; arataPas(); } };
+$('#gInainte').onclick = () => {
+  if (gPas >= gItem.rec.steps.length - 1) { inchideGatit(); return; }
+  gPas++;
+  arataPas();
+};
+
+// ---------- Istoric ----------
+function filtrate() {
+  const t = $('#cautaIst').value.trim().toLowerCase();
+  return istoric.filter(x =>
+    (filtru !== 'fav' || x.fav) &&
+    (!t ||
+      x.rec.title.toLowerCase().includes(t) ||
+      String(x.q).toLowerCase().includes(t) ||
+      x.rec.ingredients.some(i => String(i.name).toLowerCase().includes(t))));
 }
 
 function randeaza() {
@@ -206,10 +364,18 @@ function randeaza() {
   box.replaceChildren();
   $('#tt').classList.toggle('on', filtru !== 'fav');
   $('#tf').classList.toggle('on', filtru === 'fav');
-  const afisate = lista();
-  if (!afisate.length) box.append(el('p', { class: 'meta' }, filtru === 'fav' ? 'Nicio reteta favorita inca.' : 'Nicio cautare inca.'));
+  const afisate = filtrate();
+  if (!afisate.length) {
+    const cautare = $('#cautaIst').value.trim();
+    box.append(el('p', { class: 'meta' },
+      cautare ? 'Niciun rezultat.' : (filtru === 'fav' ? 'Nicio reteta favorita inca.' : 'Nicio cautare inca.')));
+  }
   for (const it of afisate) {
     const thumbNode = it.img ? el('img', { src: it.img, alt: '' }) : el('div', { class: 'ph' }, '🍽️');
+    const star = el('button', {
+      class: 'fav', title: 'Favorit',
+      onclick: e => { e.stopPropagation(); it.fav = !it.fav; salveaza(); randeaza(); }
+    }, it.fav ? '★' : '☆');
     const del = el('button', {
       class: 'del', title: 'Sterge',
       onclick: e => {
@@ -219,15 +385,6 @@ function randeaza() {
         randeaza();
       }
     }, 'x');
-    const star = el('button', {
-      class: 'fav', title: 'Favorit',
-      onclick: e => {
-        e.stopPropagation();
-        it.fav = !it.fav;
-        salveaza();
-        randeaza();
-      }
-    }, it.fav ? '★' : '☆');
     box.append(el('div', { class: 'hist', onclick: () => afiseaza(it) },
       thumbNode,
       el('div', { style: 'flex:1;min-width:0' },
@@ -241,7 +398,7 @@ $('#f').onsubmit = async e => {
   e.preventDefault();
   const q = $('#q').value.trim();
   if (!q) return;
-  const vechi = istoric.find(x => x.q.toLowerCase() === q.toLowerCase());
+  const vechi = istoric.find(x => String(x.q).toLowerCase() === q.toLowerCase());
   if (vechi) {
     afiseaza(vechi);
     setStare('Deschis din istoric, fara cautare noua.');
@@ -254,7 +411,7 @@ $('#f').onsubmit = async e => {
   try {
     const rec = await genereaza(q);
     const img = await imagine(rec.wiki_title || rec.title);
-    const it = { id: Date.now(), q, ts: new Date().toISOString(), img, rec };
+    const it = { id: uid(), q, ts: new Date().toISOString(), img, rec, fav: false, porti: rec.servings };
     istoric.unshift(it);
     salveaza();
     afiseaza(it);
@@ -268,31 +425,48 @@ $('#f').onsubmit = async e => {
   }
 };
 
-function arataSetari() {
-  $('#cstare').textContent = localStorage.getItem(KEY) ? 'Cheie salvata.' : 'Nu exista cheie salvata.';
-}
-
-$('#cf').onsubmit = e => {
-  e.preventDefault();
-  const k = $('#cheie').value.trim();
-  if (k) localStorage.setItem(KEY, k);
-  $('#cheie').value = '';
-  $('#cstare').textContent = k ? 'Cheie salvata.' : 'Cheia nu s-a schimbat.';
-};
-
+$('#cautaIst').oninput = randeaza;
 $('#tt').onclick = () => { filtru = 'toate'; randeaza(); };
 $('#tf').onclick = () => { filtru = 'fav'; randeaza(); };
 
 $('#expj').onclick = () => {
-  const l = lista();
+  const l = filtrate();
   if (!l.length) { setStare('Nimic de exportat.'); return; }
   descarca(filtru === 'fav' ? 'retete-favorite.json' : 'retete.json', JSON.stringify(l, null, 2), 'application/json');
 };
 
 $('#expt').onclick = () => {
-  const l = lista();
+  const l = filtrate();
   if (!l.length) { setStare('Nimic de exportat.'); return; }
-  descarca(filtru === 'fav' ? 'retete-favorite.txt' : 'retete.txt', l.map(x => textReteta(x.rec)).join('\n\n----------\n\n'), 'text/plain');
+  descarca(filtru === 'fav' ? 'retete-favorite.txt' : 'retete.txt', l.map(textReteta).join('\n\n----------\n\n'), 'text/plain');
+};
+
+$('#impb').onclick = () => $('#imp').click();
+$('#imp').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const date = JSON.parse(await f.text());
+    if (!Array.isArray(date)) throw new Error('fisierul nu contine o lista de retete');
+    let adaugate = 0;
+    for (const x of date) {
+      if (!x || !x.rec || !x.rec.title || !Array.isArray(x.rec.ingredients) || !Array.isArray(x.rec.steps)) continue;
+      const id = x.id || uid();
+      if (istoric.some(y => y.id === id)) continue;
+      istoric.push({
+        id, q: x.q || x.rec.title, ts: x.ts || new Date().toISOString(),
+        img: x.img || null, rec: x.rec, fav: !!x.fav, porti: x.porti || x.rec.servings
+      });
+      adaugate++;
+    }
+    istoric.sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+    salveaza();
+    randeaza();
+    setStare(`Importate: ${adaugate} retete.`);
+  } catch (err) {
+    setStare('Import esuat: ' + err.message);
+  }
+  e.target.value = '';
 };
 
 $('#sterge').onclick = () => {
@@ -303,12 +477,69 @@ $('#sterge').onclick = () => {
   $('#rezultat').replaceChildren();
 };
 
+// ---------- Lista de cumparaturi ----------
+function randeazaLista() {
+  const box = $('#lstLista');
+  box.replaceChildren();
+  if (!lista_cump.length) box.append(el('p', { class: 'meta' }, 'Lista e goala.'));
+  for (const it of lista_cump) {
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !!it.done;
+    cb.onchange = () => { it.done = cb.checked; salveazaLista(); randeazaLista(); };
+    box.append(el('div', { class: 'lista-it' + (it.done ? ' done' : '') },
+      cb,
+      el('span', { style: 'flex:1' }, it.text),
+      el('button', {
+        class: 'del',
+        onclick: () => { lista_cump = lista_cump.filter(x => x.id !== it.id); salveazaLista(); randeazaLista(); }
+      }, 'x')));
+  }
+}
+
+$('#lstergeBif').onclick = () => { lista_cump = lista_cump.filter(x => !x.done); salveazaLista(); randeazaLista(); };
+$('#lgoleste').onclick = () => { if (confirm('Golesti lista?')) { lista_cump = []; salveazaLista(); randeazaLista(); } };
+
+function arataView(v) {
+  const cauta = v === 'cauta';
+  $('#vCauta').hidden = !cauta;
+  $('#vLista').hidden = cauta;
+  $('#nCauta').classList.toggle('on', cauta);
+  $('#nLista').classList.toggle('on', !cauta);
+  if (!cauta) randeazaLista();
+}
+$('#nCauta').onclick = () => arataView('cauta');
+$('#nLista').onclick = () => arataView('lista');
+
+// ---------- Setari ----------
+function arataSetari() {
+  $('#proxy').value = localStorage.getItem(PKEY) || '';
+  $('#pref').value = localStorage.getItem(PREF) || '';
+  $('#cstare').textContent = (localStorage.getItem(KEY) ? 'Cheie salvata. ' : 'Nu exista cheie salvata. ') +
+    (localStorage.getItem(PKEY) ? 'Proxy activ.' : 'Fara proxy.');
+}
+
+$('#cf').onsubmit = e => {
+  e.preventDefault();
+  const k = $('#cheie').value.trim();
+  const p = $('#proxy').value.trim();
+  const pr = $('#pref').value.trim();
+  if (k) localStorage.setItem(KEY, k);
+  if (p) localStorage.setItem(PKEY, p);
+  localStorage.setItem(PREF, pr);
+  $('#cheie').value = '';
+  arataSetari();
+  $('#cstare').textContent = 'Salvat. ' + $('#cstare').textContent;
+};
+
+// ---------- Pornire ----------
 randeaza();
 arataSetari();
-if (!localStorage.getItem(KEY)) {
-  setStare('Pune cheia API in Setari (jos).');
+if (!localStorage.getItem(KEY) && !localStorage.getItem(PKEY)) {
+  setStare('Pune cheia API sau adresa proxy in Setari (jos).');
   $('#setari').open = true;
 }
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
