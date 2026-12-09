@@ -51,15 +51,15 @@ summary{color:#666;cursor:pointer}
 <summary>Setari</summary>
 <form id="cf">
 <input id="cheie" type="password" placeholder="Cheie API Google Gemini (AIza...)" autocomplete="off">
-<input id="modelo" placeholder="Model Gemini (ex: gemini-flash-latest)" autocomplete="off">
 <button>Salveaza</button>
 <p id="cstare" class="ok"></p>
 </form>
 </details>
 </main>
 <script>
-const KEY = 'retete_cheie', MKEY = 'retete_model', DB = 'retete_istoric';
-const MODEL_IMPLICIT = 'gemini-flash-latest';
+const KEY = 'retete_cheie', DB = 'retete_istoric';
+// Modele in ordinea preferintei; daca unul e aglomerat sau lipseste, se trece la urmatorul
+const MODELE = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
 const SYSTEM = `Esti un asistent de bucatarie. Raspunzi DOAR cu un obiect JSON valid, fara alt text, cu campurile:
 title (string: numele retetei, in limba cererii),
 wiki_title (string: numele standard al preparatului in engleza, pentru imagine pe Wikipedia),
@@ -76,7 +76,6 @@ Reguli obligatorii:
 let istoric = JSON.parse(localStorage.getItem(DB) || '[]');
 const $ = s => document.querySelector(s);
 const setStare = t => $('#stare').textContent = t;
-const getModel = () => (localStorage.getItem(MKEY) || '').trim() || MODEL_IMPLICIT;
 
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -96,27 +95,37 @@ function salveaza() {
   localStorage.setItem(DB, JSON.stringify(istoric.slice(0, 200)));
 }
 
+async function apeleaza(cheie, body) {
+  let ultima = 'nu am primit raspuns';
+  for (let runda = 0; runda < 2; runda++) {
+    for (const model of MODELE) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': cheie },
+        body
+      });
+      const corp = await r.text();
+      if (r.ok) return corp;
+      ultima = 'Gemini ' + r.status + ': ' + corp.slice(0, 200);
+      if (![404, 429, 503].includes(r.status)) throw new Error(ultima);
+    }
+    if (runda === 0) {
+      setStare('Serverele sunt aglomerate, mai incerc...');
+      await new Promise(res => setTimeout(res, 4000));
+    }
+  }
+  throw new Error(ultima);
+}
+
 async function genereaza(q) {
   const cheie = localStorage.getItem(KEY);
   if (!cheie) throw new Error('nu ai salvat cheia API in Setari');
-  const model = getModel();
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: 'user', parts: [{ text: q }] }],
     generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2500 }
   });
-  let r, corp;
-  for (let t = 0; t < 4; t++) {
-    r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': cheie }, body });
-    corp = await r.text();
-    if (r.ok || (r.status !== 503 && r.status !== 429)) break;
-    if (t < 3) {
-      setStare('Serverul e aglomerat, reincerc (' + (t + 2) + '/4)...');
-      await new Promise(res => setTimeout(res, 3000 * (t + 1)));
-    }
-  }
-  if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + corp.slice(0, 200));
+  const corp = await apeleaza(cheie, body);
   const d = JSON.parse(corp);
   const txt = (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
   if (!txt.includes('{')) throw new Error('raspuns gol de la model');
@@ -200,19 +209,15 @@ $('#f').onsubmit = async e => {
 };
 
 function arataSetari() {
-  const k = localStorage.getItem(KEY);
-  $('#cstare').textContent = (k ? 'Cheie salvata. ' : 'Nu exista cheie salvata. ') + 'Model: ' + getModel();
+  $('#cstare').textContent = localStorage.getItem(KEY) ? 'Cheie salvata.' : 'Nu exista cheie salvata.';
 }
 
 $('#cf').onsubmit = e => {
   e.preventDefault();
   const k = $('#cheie').value.trim();
-  const m = $('#modelo').value.trim();
   if (k) localStorage.setItem(KEY, k);
-  if (m) localStorage.setItem(MKEY, m);
   $('#cheie').value = '';
-  arataSetari();
-  $('#cstare').textContent = (k ? 'Cheie salvata. ' : 'Cheia nu s-a schimbat. ') + 'Model: ' + getModel();
+  $('#cstare').textContent = k ? 'Cheie salvata.' : 'Cheia nu s-a schimbat.';
 };
 
 $('#sterge').onclick = () => {
@@ -224,7 +229,6 @@ $('#sterge').onclick = () => {
 };
 
 randeaza();
-$('#modelo').value = localStorage.getItem(MKEY) || '';
 arataSetari();
 if (!localStorage.getItem(KEY)) {
   setStare('Pune cheia API in Setari (jos).');
