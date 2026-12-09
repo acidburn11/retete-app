@@ -61,6 +61,19 @@ summary{color:#666;cursor:pointer}
 #gatit .timer button{padding:10px 12px;font-size:15px;margin:0;background:#eee;color:#333}
 #gTimer{font-size:1.8rem;font-variant-numeric:tabular-nums;margin-left:8px}
 #gStare{color:#777;font-size:14px}
+#gatit .pas{font-size:var(--m,1.6rem);line-height:var(--lh,1.6);max-width:34ch}
+#gatit .lect{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+#gatit .lect button{padding:8px 12px;font-size:15px;margin:0;background:#eee;color:#333}
+#gatit .lect button.on{background:#e07a1f;color:#fff}
+#gatit.t-intunecat{background:#1f1d1a;color:#e8e4dc}
+#gatit.t-sepia{background:#f3ead8;color:#3b2f22}
+#gatit.t-clar{background:#fafafa;color:#222}
+#gatit.t-intunecat .timer button,#gatit.t-intunecat .lect button{background:#3a3632;color:#e8e4dc}
+#gatit.t-intunecat .lect button.on{background:#e07a1f;color:#fff}
+#gatit.t-sepia .timer button,#gatit.t-sepia .lect button{background:#e6d8bb;color:#3b2f22}
+#gatit.t-sepia .lect button.on{background:#8a5a2b;color:#fff}
+#gatit.t-clar .timer button,#gatit.t-clar .lect button{background:#eee;color:#333}
+#gatit.t-clar .lect button.on{background:#e07a1f;color:#fff}
 @media (prefers-color-scheme: dark){
   body,#gatit{background:#1c1a17;color:#eee}
   input,textarea{background:#2a2725;border-color:#444;color:#eee}
@@ -157,6 +170,15 @@ summary{color:#666;cursor:pointer}
 <span id="gTimer"></span>
 </div>
 <p id="gStare"></p>
+<div class="lect">
+<span class="meta" style="margin:0">Tema:</span>
+<button type="button" data-tema="intunecat">Intunecat</button>
+<button type="button" data-tema="sepia">Sepia</button>
+<button type="button" data-tema="clar">Clar</button>
+<span class="meta" style="margin:0">Text:</span>
+<button type="button" id="fontMic">A−</button>
+<button type="button" id="fontMare">A+</button>
+</div>
 </div>
 
 <script>
@@ -444,6 +466,31 @@ function porneșteTimer(min) {
     actualizeazaTimer();
   }, 1000);
 }
+
+// ---------- Lectura (tema si marime text) ----------
+const LECT = 'retete_lectura';
+let lectura = JSON.parse(localStorage.getItem(LECT) || '{"tema":"intunecat","marime":1.6}');
+
+function aplicaLectura() {
+  const g = $('#gatit');
+  g.classList.remove('t-intunecat', 't-sepia', 't-clar');
+  g.classList.add('t-' + lectura.tema);
+  g.style.setProperty('--m', lectura.marime + 'rem');
+  g.style.setProperty('--lh', lectura.marime >= 2 ? '1.7' : '1.6');
+  document.querySelectorAll('#gatit [data-tema]').forEach(b => b.classList.toggle('on', b.dataset.tema === lectura.tema));
+}
+
+function salveazaLectura() {
+  localStorage.setItem(LECT, JSON.stringify(lectura));
+  aplicaLectura();
+}
+
+document.querySelectorAll('#gatit [data-tema]').forEach(b => {
+  b.onclick = () => { lectura.tema = b.dataset.tema; salveazaLectura(); };
+});
+$('#fontMic').onclick = () => { lectura.marime = Math.max(1.2, +(lectura.marime - 0.2).toFixed(1)); salveazaLectura(); };
+$('#fontMare').onclick = () => { lectura.marime = Math.min(2.4, +(lectura.marime + 0.2).toFixed(1)); salveazaLectura(); };
+aplicaLectura();
 
 $('#gInchide').onclick = inchideGatit;
 $('#gInapoi').onclick = () => { if (gPas > 0) { gPas--; arataPas(); } };
