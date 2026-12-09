@@ -100,16 +100,22 @@ async function genereaza(q) {
   const cheie = localStorage.getItem(KEY);
   if (!cheie) throw new Error('nu ai salvat cheia API in Setari');
   const model = getModel();
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': cheie },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: [{ role: 'user', parts: [{ text: q }] }],
-      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2500 }
-    })
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: 'user', parts: [{ text: q }] }],
+    generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2500 }
   });
-  const corp = await r.text();
+  let r, corp;
+  for (let t = 0; t < 4; t++) {
+    r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': cheie }, body });
+    corp = await r.text();
+    if (r.ok || (r.status !== 503 && r.status !== 429)) break;
+    if (t < 3) {
+      setStare('Serverul e aglomerat, reincerc (' + (t + 2) + '/4)...');
+      await new Promise(res => setTimeout(res, 3000 * (t + 1)));
+    }
+  }
   if (!r.ok) throw new Error('Gemini ' + r.status + ': ' + corp.slice(0, 200));
   const d = JSON.parse(corp);
   const txt = (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
