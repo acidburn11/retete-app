@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Retete">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
 <meta name="theme-color" content="#fff8f0">
 <title>Retete</title>
 <style>
@@ -120,26 +122,20 @@ summary{color:#666;cursor:pointer}
 <div class="acc">
 <button id="expj">Exporta JSON</button>
 <button id="expt">Exporta TXT</button>
-<button id="impb">Importa JSON</button>
 <button id="sterge" class="sec">Sterge istoricul</button>
 </div>
 <input id="imp" type="file" accept="application/json,.json" hidden>
 
 <details id="setari">
 <summary>Setari</summary>
-<form id="cf">
-<input id="cheie" type="password" placeholder="Cheie API Gemini (AIza...), daca nu folosesti proxy" autocomplete="off">
-<input id="proxy" placeholder="Adresa proxy (optional)" autocomplete="off">
-<input id="pref" placeholder="Preferinte, ex: fara lactate, vegetarian" autocomplete="off">
-<button>Salveaza</button>
-<p id="cstare" class="ok"></p>
-</form>
+<input id="pref" placeholder="Preferinte, ex: fara lactate, vegetarian" autocomplete="off" style="width:100%;flex:none;margin-top:8px">
 <div class="acc">
 <button type="button" id="verifica">Verifica conexiunea</button>
 <button type="button" id="backup">Salveaza backup</button>
 <button type="button" id="restaureaza">Restaureaza backup</button>
 <button type="button" id="stergeTot" class="sec">Sterge toate datele</button>
 </div>
+<p id="vstare" class="ok"></p>
 <p id="stat" class="meta"></p>
 </details>
 </div>
@@ -609,7 +605,6 @@ $('#expt').onclick = () => {
   descarca(filtru === 'fav' ? 'retete-favorite.txt' : 'retete.txt', l.map(textReteta).join('\n\n----------\n\n'), 'text/plain');
 };
 
-$('#impb').onclick = () => $('#imp').click();
 $('#restaureaza').onclick = () => $('#imp').click();
 $('#imp').onchange = async e => {
   const f = e.target.files[0];
@@ -698,9 +693,7 @@ $('#nLista').onclick = () => arataView('lista');
 
 // ---------- Setari, statistici, backup ----------
 function arataSetari() {
-  $('#proxy').value = localStorage.getItem(PKEY) || '';
   $('#pref').value = localStorage.getItem(PREF) || '';
-  $('#cstare').textContent = 'Proxy activ.';
 }
 
 function arataStatistici() {
@@ -713,21 +706,13 @@ function arataStatistici() {
 
 $('#setari').ontoggle = arataStatistici;
 
-$('#cf').onsubmit = e => {
-  e.preventDefault();
-  const k = $('#cheie').value.trim();
-  const p = $('#proxy').value.trim();
-  const pr = $('#pref').value.trim();
-  if (k) localStorage.setItem(KEY, k);
-  if (p) localStorage.setItem(PKEY, p);
-  localStorage.setItem(PREF, pr);
-  $('#cheie').value = '';
-  arataSetari();
-  $('#cstare').textContent = 'Salvat. ' + $('#cstare').textContent;
+$('#pref').onchange = () => {
+  localStorage.setItem(PREF, $('#pref').value.trim());
+  $('#vstare').textContent = 'Preferintele au fost salvate.';
 };
 
 async function verifica() {
-  const cs = $('#cstare');
+  const cs = $('#vstare');
   cs.textContent = 'Verific...';
   try {
     const r = await fetch((localStorage.getItem(PKEY) || PROXY_IMPLICIT).trim());
