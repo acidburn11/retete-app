@@ -15,7 +15,8 @@ main{max-width:640px;margin:0 auto;padding:16px}
 h1{font-size:1.6rem;margin:8px 0 12px}
 h2.sec-t{font-size:1.1rem;margin:28px 0 8px}
 form{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-input{flex:1;min-width:0;font-size:17px;padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff}
+input,textarea{flex:1;min-width:0;font-size:17px;padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;color:#222;font-family:inherit}
+textarea{width:100%;flex:none;font-size:16px;resize:vertical}
 input[type=checkbox]{flex:none;width:20px;height:20px;padding:0;margin:4px 0 0}
 button{font-size:16px;padding:12px 16px;border:0;border-radius:12px;background:#e07a1f;color:#fff;cursor:pointer}
 button:disabled{opacity:.6}
@@ -25,6 +26,8 @@ button.sec{background:#eee;color:#333;margin-top:12px}
 .nav button.on{background:#e07a1f;color:#fff}
 .meta{color:#777;font-size:14px;margin:8px 0}
 .ok{color:#2a7a3a;font-size:15px;margin:8px 0;width:100%}
+.memento{background:#fff3d6;border-radius:12px;padding:12px;margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px}
+.memento button{padding:8px 12px;font-size:14px;margin:0}
 .card{background:#fff;border-radius:16px;padding:16px;margin-top:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .card img{width:100%;border-radius:12px;max-height:260px;object-fit:cover}
 .card h2{margin:12px 0 4px;font-size:1.3rem}
@@ -49,11 +52,26 @@ ul.ing li{display:flex;gap:10px;align-items:flex-start}
 .lista-it.done span{text-decoration:line-through;color:#999}
 details{margin-top:24px}
 summary{color:#666;cursor:pointer}
-#gatit{position:fixed;inset:0;background:#fff8f0;padding:20px;display:none;flex-direction:column;overflow:auto;z-index:10}
+#gatit{position:fixed;inset:0;background:#fff8f0;padding:20px;padding-top:calc(20px + env(safe-area-inset-top));display:none;flex-direction:column;overflow:auto;z-index:10}
 #gatit.on{display:flex}
 #gatit .pas{font-size:1.6rem;line-height:1.5;margin:16px 0;flex:1}
 #gatit .nav2{display:flex;gap:10px}
 #gatit .nav2 button{flex:1}
+#gatit .timer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+#gatit .timer button{padding:10px 12px;font-size:15px;margin:0;background:#eee;color:#333}
+#gTimer{font-size:1.8rem;font-variant-numeric:tabular-nums;margin-left:8px}
+#gStare{color:#777;font-size:14px}
+@media (prefers-color-scheme: dark){
+  body,#gatit{background:#1c1a17;color:#eee}
+  input,textarea{background:#2a2725;border-color:#444;color:#eee}
+  .card{background:#2a2725;box-shadow:none}
+  .meta,summary,#gStare{color:#aaa}
+  .hist,.lista-it{border-color:#333}
+  button.sec,.nav button,.tabs button,.acc button,.porti button,#gatit .timer button{background:#3a3632;color:#eee}
+  .memento{background:#3d3420;color:#eee}
+  .ph{background:#3a3632}
+  .lista-it.done span{color:#777}
+}
 </style>
 </head>
 <body>
@@ -65,9 +83,19 @@ summary{color:#666;cursor:pointer}
 </div>
 
 <div id="vCauta">
+<div id="memento" class="memento" hidden>
+<span>Nu ai facut backup de peste 7 zile.</span>
+<button type="button" id="mFa">Fa backup acum</button>
+<button type="button" id="mMaiTarziu" class="sec">Mai tarziu</button>
+</div>
+
 <form id="f">
 <input id="q" placeholder="ex: vreau reteta pentru gogosi" autocomplete="off" maxlength="200" required>
 <button id="btn">Cauta</button>
+</form>
+<form id="fF">
+<input id="qF" placeholder="Ce ai in frigider: oua, faina, lapte" autocomplete="off" maxlength="170">
+<button>Gaseste</button>
 </form>
 <p id="stare" class="meta"></p>
 <section id="rezultat"></section>
@@ -99,6 +127,7 @@ summary{color:#666;cursor:pointer}
 <button type="button" id="restaureaza">Restaureaza backup</button>
 <button type="button" id="stergeTot" class="sec">Sterge toate datele</button>
 </div>
+<p id="stat" class="meta"></p>
 </details>
 </div>
 
@@ -119,30 +148,42 @@ summary{color:#666;cursor:pointer}
 <button id="gInapoi" class="sec" style="margin-top:0">Inapoi</button>
 <button id="gInainte">Urmatorul</button>
 </div>
+<div class="timer">
+<button type="button" data-min="2">2 min</button>
+<button type="button" data-min="5">5 min</button>
+<button type="button" data-min="10">10 min</button>
+<button type="button" data-min="15">15 min</button>
+<button type="button" id="gOpreste">Opreste</button>
+<span id="gTimer"></span>
+</div>
+<p id="gStare"></p>
 </div>
 
 <script>
-const KEY = 'retete_cheie', PKEY = 'retete_proxy', PREF = 'retete_pref', DB = 'retete_istoric', LST = 'retete_lista';
+const KEY = 'retete_cheie', PKEY = 'retete_proxy', PREF = 'retete_pref', DB = 'retete_istoric', LST = 'retete_lista', BKP = 'retete_backup_ts';
 const MODELE = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
 // Proxy-ul e public, dar cheia Gemini sta doar in Cloudflare
 const PROXY_IMPLICIT = 'https://retete-proxy.acidburn11.workers.dev';
+const CATEGORII = ['lactate', 'carne', 'peste', 'legume', 'fructe', 'cereale', 'condimente', 'dulciuri', 'altele'];
 const SYSTEM = `Esti un asistent de bucatarie. Raspunzi DOAR cu un obiect JSON valid, fara alt text, cu campurile:
 title (string: numele retetei, in limba cererii),
 wiki_title (string: numele standard al preparatului in engleza, pentru imagine pe Wikipedia),
 servings (numar), prep_min (numar intreg), cook_min (numar intreg),
-ingredients (lista de obiecte {name, qty, unit}),
+ingredients (lista de obiecte {name, qty, unit, cat}),
 steps (lista de stringuri),
 notes (string scurt: sfaturi sau variante, poate fi gol).
 Reguli obligatorii:
 - Toate cantitatile in sistem metric. unit poate fi doar: g, kg, mg, ml, l, buc. Converteste cupe, linguri, lire, uncii in g sau ml (ex: 1 cana de faina = 120 g).
 - qty este numar, nu text.
+- cat este una din: ${CATEGORII.join(', ')}.
 - Temperaturile in grade Celsius.
+- Daca cererea incepe cu "Ingrediente disponibile:", propune o reteta care foloseste acele ingrediente; poti adauga doar sare, apa, ulei sau piper.
 - Daca cererea este in romana, scrie fara diacritice.`;
 
 let istoric = JSON.parse(localStorage.getItem(DB) || '[]');
 let lista_cump = JSON.parse(localStorage.getItem(LST) || '[]');
 let filtru = 'toate';
-let gItem = null, gPas = 0, wl = null;
+let gItem = null, gPas = 0, wl = null, tmr = null, ramas = 0;
 
 const $ = s => document.querySelector(s);
 const setStare = t => $('#stare').textContent = t;
@@ -189,6 +230,8 @@ function textReteta(it) {
   linii.push('', 'Mod de preparare:');
   rec.steps.forEach((s, n) => linii.push(`${n + 1}. ${s}`));
   if (rec.notes) linii.push('', 'Note: ' + rec.notes);
+  if (it.note) linii.push('', 'Notele mele: ' + it.note);
+  if (it.gatit) linii.push('', `Gatit de ${it.gatit} ori`);
   return linii.join('\n');
 }
 
@@ -269,7 +312,7 @@ async function imagine(titlu) {
   }
 }
 
-// ---------- Cautare si reteta ----------
+// ---------- Reteta ----------
 function schimbaPorti(it, d) {
   const base = Number(it.rec.servings) || 1;
   it.porti = Math.min(40, Math.max(1, (Number(it.porti) || base) + d));
@@ -278,14 +321,14 @@ function schimbaPorti(it, d) {
 }
 
 function adaugaLista() {
-  const texte = [...$('#ingLista').querySelectorAll('li')]
-    .filter(li => li.querySelector('input').checked)
-    .map(li => li.querySelector('span').textContent);
-  if (!texte.length) { setStare('Nu ai bifat niciun ingredient.'); return; }
+  const randuri = [...$('#ingLista').querySelectorAll('li')].filter(li => li.querySelector('input').checked);
+  if (!randuri.length) { setStare('Nu ai bifat niciun ingredient.'); return; }
   const titlu = $('#ingLista').dataset.titlu || '';
-  for (const t of texte) lista_cump.push({ id: uid(), text: `${t} (${titlu})`, done: false });
+  for (const li of randuri) {
+    lista_cump.push({ id: uid(), text: `${li.querySelector('span').textContent} (${titlu})`, done: false, cat: li.dataset.cat || 'altele' });
+  }
   salveazaLista();
-  setStare(`Adaugat in lista: ${texte.length} ingrediente.`);
+  setStare(`Adaugat in lista: ${randuri.length} ingrediente.`);
 }
 
 function afiseaza(it) {
@@ -302,17 +345,22 @@ function afiseaza(it) {
     el('strong', {}, String(it.porti || rec.servings)),
     el('button', { onclick: () => schimbaPorti(it, 1) }, '+')));
   card.append(el('h3', {}, 'Ingrediente'));
-  const ul = el('ul', { class: 'ing', id: 'ingLista', 'data-titlu': rec.title },
-    ...rec.ingredients.map(i => el('li', {},
+  card.append(el('ul', { class: 'ing', id: 'ingLista', 'data-titlu': rec.title },
+    ...rec.ingredients.map(i => el('li', { 'data-cat': i.cat || 'altele' },
       el('input', { type: 'checkbox', checked: 'checked' }),
-      el('span', {}, linieIng(i, f)))));
-  card.append(ul);
+      el('span', {}, linieIng(i, f))))));
   card.append(el('h3', {}, 'Mod de preparare'));
   card.append(el('ol', {}, ...rec.steps.map(s => el('li', {}, s))));
   if (rec.notes) card.append(el('p', { class: 'meta' }, rec.notes));
+  card.append(el('h3', {}, 'Notele mele'));
+  const ta = el('textarea', { rows: '3', placeholder: 'Ce ai schimbat, ce sa tii minte data viitoare' });
+  ta.value = it.note || '';
+  ta.onchange = () => { it.note = ta.value; salveaza(); };
+  card.append(ta);
   card.append(el('div', { class: 'acc' },
     el('button', { onclick: () => adaugaLista() }, 'Adauga bifatele in lista'),
     el('button', { onclick: () => deschideGatit(it) }, 'Mod gatit'),
+    el('button', { onclick: () => { it.gatit = (it.gatit || 0) + 1; salveaza(); afiseaza(it); setStare(`Notat: gatit de ${it.gatit} ori.`); } }, 'Am gatit'),
     el('button', { onclick: () => { it.fav = !it.fav; salveaza(); afiseaza(it); randeaza(); } },
       it.fav ? '★ Scoate din favorite' : '☆ Adauga la favorite'),
     el('button', { onclick: () => descarca(numeFisier(rec.title) + '.txt', textReteta(it), 'text/plain') }, 'Descarca TXT')));
@@ -322,10 +370,25 @@ function afiseaza(it) {
 // ---------- Mod gatit ----------
 async function tineEcranul(on) {
   try {
-    if (on && 'wakeLock' in navigator) wl = await navigator.wakeLock.request('screen');
-    else if (!on && wl) { await wl.release(); wl = null; }
-  } catch {}
+    if (on) {
+      if ('wakeLock' in navigator) {
+        wl = await navigator.wakeLock.request('screen');
+        $('#gStare').textContent = 'Ecranul ramane aprins cat timp e deschis modul gatit.';
+      } else {
+        $('#gStare').textContent = 'Acest telefon nu permite blocarea ecranului din aplicatie. Seteaza Blocarea automata la Niciodata, din Setari > Ecran si luminozitate.';
+      }
+    } else if (wl) {
+      await wl.release();
+      wl = null;
+    }
+  } catch {
+    $('#gStare').textContent = 'Nu am putut tine ecranul aprins. Verifica Blocarea automata din Setari.';
+  }
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && gItem) tineEcranul(true);
+});
 
 function deschideGatit(it) {
   gItem = it;
@@ -338,6 +401,7 @@ function deschideGatit(it) {
 function inchideGatit() {
   $('#gatit').classList.remove('on');
   gItem = null;
+  opresteTimer();
   tineEcranul(false);
 }
 
@@ -349,6 +413,38 @@ function arataPas() {
   $('#gInainte').textContent = gPas >= pasi.length - 1 ? 'Gata' : 'Urmatorul';
 }
 
+function actualizeazaTimer() {
+  if (ramas > 0) {
+    $('#gTimer').textContent = `${Math.floor(ramas / 60)}:${String(ramas % 60).padStart(2, '0')}`;
+  }
+}
+
+function opresteTimer() {
+  clearInterval(tmr);
+  tmr = null;
+  ramas = 0;
+  $('#gTimer').textContent = '';
+}
+
+function porneșteTimer(min) {
+  clearInterval(tmr);
+  ramas = min * 60;
+  actualizeazaTimer();
+  tmr = setInterval(() => {
+    ramas--;
+    if (ramas <= 0) {
+      clearInterval(tmr);
+      tmr = null;
+      ramas = 0;
+      $('#gTimer').textContent = 'Timp scurs!';
+      try { navigator.vibrate?.([300, 150, 300]); } catch {}
+      alert('Timpul a expirat.');
+      return;
+    }
+    actualizeazaTimer();
+  }, 1000);
+}
+
 $('#gInchide').onclick = inchideGatit;
 $('#gInapoi').onclick = () => { if (gPas > 0) { gPas--; arataPas(); } };
 $('#gInainte').onclick = () => {
@@ -356,6 +452,10 @@ $('#gInainte').onclick = () => {
   gPas++;
   arataPas();
 };
+document.querySelectorAll('#gatit .timer button[data-min]').forEach(b => {
+  b.onclick = () => porneșteTimer(Number(b.dataset.min));
+});
+$('#gOpreste').onclick = opresteTimer;
 
 // ---------- Istoric ----------
 function filtrate() {
@@ -392,6 +492,7 @@ function randeaza() {
         istoric = istoric.filter(x => x.id !== it.id);
         salveaza();
         randeaza();
+        arataStatistici();
       }
     }, 'x');
     box.append(el('div', { class: 'hist', onclick: () => afiseaza(it) },
@@ -403,10 +504,7 @@ function randeaza() {
   }
 }
 
-$('#f').onsubmit = async e => {
-  e.preventDefault();
-  const q = $('#q').value.trim();
-  if (!q) return;
+async function cauta(q) {
   const vechi = istoric.find(x => String(x.q).toLowerCase() === q.toLowerCase());
   if (vechi) {
     afiseaza(vechi);
@@ -420,11 +518,12 @@ $('#f').onsubmit = async e => {
   try {
     const rec = await genereaza(q);
     const img = await imagine(rec.wiki_title || rec.title);
-    const it = { id: uid(), q, ts: new Date().toISOString(), img, rec, fav: false, porti: rec.servings };
+    const it = { id: uid(), q, ts: new Date().toISOString(), img, rec, fav: false, porti: rec.servings, note: '', gatit: 0 };
     istoric.unshift(it);
     salveaza();
     afiseaza(it);
     randeaza();
+    arataStatistici();
     setStare('');
   } catch (err) {
     setStare('');
@@ -432,6 +531,19 @@ $('#f').onsubmit = async e => {
   } finally {
     btn.disabled = false;
   }
+}
+
+$('#f').onsubmit = e => {
+  e.preventDefault();
+  const q = $('#q').value.trim();
+  if (q) cauta(q);
+};
+
+$('#fF').onsubmit = e => {
+  e.preventDefault();
+  const t = $('#qF').value.trim();
+  if (!t) return;
+  cauta('Ingrediente disponibile: ' + t);
 };
 
 $('#cautaIst').oninput = randeaza;
@@ -451,6 +563,7 @@ $('#expt').onclick = () => {
 };
 
 $('#impb').onclick = () => $('#imp').click();
+$('#restaureaza').onclick = () => $('#imp').click();
 $('#imp').onchange = async e => {
   const f = e.target.files[0];
   if (!f) return;
@@ -467,13 +580,15 @@ $('#imp').onchange = async e => {
       if (istoric.some(y => y.id === id)) continue;
       istoric.push({
         id, q: x.q || x.rec.title, ts: x.ts || new Date().toISOString(),
-        img: x.img || null, rec: x.rec, fav: !!x.fav, porti: x.porti || x.rec.servings
+        img: x.img || null, rec: x.rec, fav: !!x.fav,
+        porti: x.porti || x.rec.servings, note: x.note || '', gatit: Number(x.gatit) || 0
       });
       adaugate++;
     }
     istoric.sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
     salveaza();
     randeaza();
+    arataStatistici();
     setStare(`Importate: ${adaugate} retete.`);
   } catch (err) {
     setStare('Import esuat: ' + err.message);
@@ -486,6 +601,7 @@ $('#sterge').onclick = () => {
   istoric = [];
   salveaza();
   randeaza();
+  arataStatistici();
   $('#rezultat').replaceChildren();
 };
 
@@ -493,19 +609,29 @@ $('#sterge').onclick = () => {
 function randeazaLista() {
   const box = $('#lstLista');
   box.replaceChildren();
-  if (!lista_cump.length) box.append(el('p', { class: 'meta' }, 'Lista e goala.'));
+  if (!lista_cump.length) { box.append(el('p', { class: 'meta' }, 'Lista e goala.')); return; }
+  const grupe = {};
   for (const it of lista_cump) {
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.checked = !!it.done;
-    cb.onchange = () => { it.done = cb.checked; salveazaLista(); randeazaLista(); };
-    box.append(el('div', { class: 'lista-it' + (it.done ? ' done' : '') },
-      cb,
-      el('span', { style: 'flex:1' }, it.text),
-      el('button', {
-        class: 'del',
-        onclick: () => { lista_cump = lista_cump.filter(x => x.id !== it.id); salveazaLista(); randeazaLista(); }
-      }, 'x')));
+    const c = it.cat || 'altele';
+    (grupe[c] ||= []).push(it);
+  }
+  const ordine = [...CATEGORII, ...Object.keys(grupe).filter(c => !CATEGORII.includes(c))];
+  for (const cat of ordine) {
+    if (!grupe[cat]) continue;
+    box.append(el('h3', {}, cat.charAt(0).toUpperCase() + cat.slice(1)));
+    for (const it of grupe[cat]) {
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!it.done;
+      cb.onchange = () => { it.done = cb.checked; salveazaLista(); randeazaLista(); };
+      box.append(el('div', { class: 'lista-it' + (it.done ? ' done' : '') },
+        cb,
+        el('span', { style: 'flex:1' }, it.text),
+        el('button', {
+          class: 'del',
+          onclick: () => { lista_cump = lista_cump.filter(x => x.id !== it.id); salveazaLista(); randeazaLista(); }
+        }, 'x')));
+    }
   }
 }
 
@@ -523,12 +649,22 @@ function arataView(v) {
 $('#nCauta').onclick = () => arataView('cauta');
 $('#nLista').onclick = () => arataView('lista');
 
-// ---------- Setari ----------
+// ---------- Setari, statistici, backup ----------
 function arataSetari() {
   $('#proxy').value = localStorage.getItem(PKEY) || '';
   $('#pref').value = localStorage.getItem(PREF) || '';
   $('#cstare').textContent = 'Proxy activ.';
 }
+
+function arataStatistici() {
+  const gatite = istoric.reduce((s, x) => s + (x.gatit || 0), 0);
+  const top = istoric.filter(x => x.gatit).sort((a, b) => b.gatit - a.gatit).slice(0, 3)
+    .map(x => `${x.rec.title} (${x.gatit}x)`);
+  $('#stat').textContent = `Retete salvate: ${istoric.length} · Favorite: ${istoric.filter(x => x.fav).length} · Gatite: ${gatite}` +
+    (top.length ? ' · Top: ' + top.join(', ') : '');
+}
+
+$('#setari').ontoggle = arataStatistici;
 
 $('#cf').onsubmit = e => {
   e.preventDefault();
@@ -543,7 +679,6 @@ $('#cf').onsubmit = e => {
   $('#cstare').textContent = 'Salvat. ' + $('#cstare').textContent;
 };
 
-// ---------- Verificare, backup, stergere ----------
 async function verifica() {
   const cs = $('#cstare');
   cs.textContent = 'Verific...';
@@ -567,9 +702,14 @@ async function faBackup() {
   }, null, 2);
   const nume = 'retete-backup-' + new Date().toISOString().slice(0, 10) + '.json';
   const fisier = new File([continut], nume, { type: 'application/json' });
+  const reusit = () => {
+    localStorage.setItem(BKP, String(Date.now()));
+    $('#memento').hidden = true;
+  };
   if (navigator.canShare && navigator.canShare({ files: [fisier] })) {
     try {
       await navigator.share({ files: [fisier], title: 'Backup retete' });
+      reusit();
       setStare('Backup trimis.');
       return;
     } catch (e) {
@@ -577,21 +717,31 @@ async function faBackup() {
     }
   }
   descarca(nume, continut, 'application/json');
+  reusit();
   setStare('Backup descarcat. Salveaza-l in Files (iCloud Drive) sau in Google Drive.');
 }
 
+function verificaMemento() {
+  const ultim = Number(localStorage.getItem(BKP) || 0);
+  const trecut = Date.now() - ultim > 7 * 24 * 3600 * 1000;
+  $('#memento').hidden = !(istoric.length && trecut);
+}
+
+$('#mFa').onclick = faBackup;
+$('#mMaiTarziu').onclick = () => { localStorage.setItem(BKP, String(Date.now())); $('#memento').hidden = true; };
 $('#verifica').onclick = verifica;
 $('#backup').onclick = faBackup;
-$('#restaureaza').onclick = () => $('#imp').click();
 $('#stergeTot').onclick = () => {
   if (!confirm('Stergi toate retetele, lista, preferintele si setarile?')) return;
-  [KEY, PKEY, PREF, DB, LST].forEach(k => localStorage.removeItem(k));
+  [KEY, PKEY, PREF, DB, LST, BKP].forEach(k => localStorage.removeItem(k));
   location.reload();
 };
 
 // ---------- Pornire ----------
 randeaza();
 arataSetari();
+arataStatistici();
+verificaMemento();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
