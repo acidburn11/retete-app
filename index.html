@@ -31,6 +31,12 @@ li{margin:6px 0;line-height:1.4}
 .hist img,.ph{width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none;background:#f0e4d4;display:flex;align-items:center;justify-content:center;font-size:24px}
 .hist small{color:#888;font-size:13px}
 .del{background:none;color:#c33;padding:4px 8px;font-size:18px;margin:0}
+.fav{background:none;color:#e0a000;font-size:22px;padding:4px 6px;margin:0}
+.tabs{display:flex;gap:8px;margin-top:8px}
+.tabs button{background:#eee;color:#333;padding:8px 14px;font-size:14px;margin:0}
+.tabs button.on{background:#e07a1f;color:#fff}
+.acc{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acc button{background:#eee;color:#333;font-size:14px;padding:8px 12px;margin:0}
 details{margin-top:24px}
 summary{color:#666;cursor:pointer}
 </style>
@@ -45,8 +51,13 @@ summary{color:#666;cursor:pointer}
 <p id="stare" class="meta"></p>
 <section id="rezultat"></section>
 <h2 class="sec-t">Istoric</h2>
+<div class="tabs"><button id="tt" class="on">Toate</button><button id="tf">Favorite</button></div>
 <div id="istoric"></div>
+<div class="acc">
+<button id="expj">Exporta JSON</button>
+<button id="expt">Exporta TXT</button>
 <button id="sterge" class="sec">Sterge istoricul</button>
+</div>
 <details id="setari">
 <summary>Setari</summary>
 <form id="cf">
@@ -74,6 +85,7 @@ Reguli obligatorii:
 - Daca cererea este in romana, scrie fara diacritice.`;
 
 let istoric = JSON.parse(localStorage.getItem(DB) || '[]');
+let filtru = 'toate';
 const $ = s => document.querySelector(s);
 const setStare = t => $('#stare').textContent = t;
 
@@ -156,14 +168,47 @@ function afiseaza(it) {
   card.append(el('h3', {}, 'Mod de preparare'));
   card.append(el('ol', {}, ...rec.steps.map(s => el('li', {}, s))));
   if (rec.notes) card.append(el('p', { class: 'meta' }, rec.notes));
+  card.append(el('div', { class: 'acc' },
+    el('button', { onclick: () => { it.fav = !it.fav; salveaza(); afiseaza(it); randeaza(); } },
+      it.fav ? '★ Scoate din favorite' : '☆ Adauga la favorite'),
+    el('button', { onclick: () => descarca(numeFisier(rec.title) + '.txt', textReteta(rec), 'text/plain') }, 'Descarca TXT')));
   r.append(card);
+}
+
+function numeFisier(t) {
+  return t.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 60) || 'reteta';
+}
+
+function textReteta(rec) {
+  const linii = [rec.title, `Portii: ${rec.servings} | Pregatire: ${rec.prep_min} min | Gatire: ${rec.cook_min} min`, '', 'Ingrediente:'];
+  for (const i of rec.ingredients) linii.push(`- ${i.qty} ${i.unit} ${i.name}`);
+  linii.push('', 'Mod de preparare:');
+  rec.steps.forEach((s, n) => linii.push(`${n + 1}. ${s}`));
+  if (rec.notes) linii.push('', 'Note: ' + rec.notes);
+  return linii.join('\n');
+}
+
+function descarca(nume, continut, tip) {
+  const url = URL.createObjectURL(new Blob([continut], { type: tip + ';charset=utf-8' }));
+  const a = el('a', { href: url, download: nume });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+function lista() {
+  return filtru === 'fav' ? istoric.filter(x => x.fav) : istoric;
 }
 
 function randeaza() {
   const box = $('#istoric');
   box.replaceChildren();
-  if (!istoric.length) box.append(el('p', { class: 'meta' }, 'Nicio cautare inca.'));
-  for (const it of istoric) {
+  $('#tt').classList.toggle('on', filtru !== 'fav');
+  $('#tf').classList.toggle('on', filtru === 'fav');
+  const afisate = lista();
+  if (!afisate.length) box.append(el('p', { class: 'meta' }, filtru === 'fav' ? 'Nicio reteta favorita inca.' : 'Nicio cautare inca.'));
+  for (const it of afisate) {
     const thumbNode = it.img ? el('img', { src: it.img, alt: '' }) : el('div', { class: 'ph' }, '🍽️');
     const del = el('button', {
       class: 'del', title: 'Sterge',
@@ -174,12 +219,21 @@ function randeaza() {
         randeaza();
       }
     }, 'x');
+    const star = el('button', {
+      class: 'fav', title: 'Favorit',
+      onclick: e => {
+        e.stopPropagation();
+        it.fav = !it.fav;
+        salveaza();
+        randeaza();
+      }
+    }, it.fav ? '★' : '☆');
     box.append(el('div', { class: 'hist', onclick: () => afiseaza(it) },
       thumbNode,
       el('div', { style: 'flex:1;min-width:0' },
         el('div', {}, it.rec.title),
         el('small', {}, `"${it.q}" · ${new Date(it.ts).toLocaleString('ro-RO')}`)),
-      del));
+      star, del));
   }
 }
 
@@ -224,6 +278,21 @@ $('#cf').onsubmit = e => {
   if (k) localStorage.setItem(KEY, k);
   $('#cheie').value = '';
   $('#cstare').textContent = k ? 'Cheie salvata.' : 'Cheia nu s-a schimbat.';
+};
+
+$('#tt').onclick = () => { filtru = 'toate'; randeaza(); };
+$('#tf').onclick = () => { filtru = 'fav'; randeaza(); };
+
+$('#expj').onclick = () => {
+  const l = lista();
+  if (!l.length) { setStare('Nimic de exportat.'); return; }
+  descarca(filtru === 'fav' ? 'retete-favorite.json' : 'retete.json', JSON.stringify(l, null, 2), 'application/json');
+};
+
+$('#expt').onclick = () => {
+  const l = lista();
+  if (!l.length) { setStare('Nimic de exportat.'); return; }
+  descarca(filtru === 'fav' ? 'retete-favorite.txt' : 'retete.txt', l.map(x => textReteta(x.rec)).join('\n\n----------\n\n'), 'text/plain');
 };
 
 $('#sterge').onclick = () => {
