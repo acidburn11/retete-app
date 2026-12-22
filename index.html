@@ -113,7 +113,6 @@ summary{color:#666;cursor:pointer}
 
 <form id="f">
 <input id="q" placeholder="ex: vreau reteta pentru gogosi" autocomplete="off" maxlength="200" required>
-<button type="button" id="mic" hidden>🎤</button>
 <button id="btn">Cauta</button>
 </form>
 <form id="fF">
@@ -982,8 +981,7 @@ $('#gVoce').onclick = () => { if (gItem) citeste(`Pasul ${gPas + 1}. ${gItem.rec
 $('#gTaci').onclick = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); };
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SR) {
-  $('#mic').hidden = false;
+if (SR && $('#mic')) {
   $('#mic').onclick = () => {
     const rec = new SR();
     rec.lang = 'ro-RO';
