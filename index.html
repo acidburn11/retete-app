@@ -122,6 +122,7 @@ summary{color:#666;cursor:pointer}
 <section id="rezultat"></section>
 
 <h2 class="sec-t">Istoric</h2>
+<p id="rowBkp" class="meta"></p>
 <input id="cautaIst" placeholder="Filtreaza dupa nume sau ingredient" autocomplete="off">
 <div class="tabs"><button id="tt" class="on">Toate</button><button id="tf">Favorite</button></div>
 <div id="istoric"></div>
@@ -142,6 +143,9 @@ summary{color:#666;cursor:pointer}
 <button type="button" id="stergeTot" class="sec">Sterge toate datele</button>
 </div>
 <p id="vstare" class="ok"></p>
+<p id="codAfis" class="meta" style="word-break:break-all"></p>
+<input id="codCloud" placeholder="Cod backup de pe telefonul vechi (optional)" autocomplete="off" style="width:100%;flex:none">
+<div class="acc"><button type="button" id="restCloud">Restaureaza din cloud</button></div>
 <p id="stat" class="meta"></p>
 </details>
 </div>
@@ -211,6 +215,7 @@ Reguli obligatorii:
 - Daca cererea incepe cu "Ingrediente disponibile:", propune o reteta care foloseste acele ingrediente; poti adauga doar sare, apa, ulei sau piper.
 - Daca cererea este in romana, scrie fara diacritice.`;
 
+const TOKEN = 'retete_token', CLOUD_TS = 'retete_cloud_ts';
 let istoric = JSON.parse(localStorage.getItem(DB) || '[]');
 let lista_cump = JSON.parse(localStorage.getItem(LST) || '[]');
 let filtru = 'toate';
@@ -234,8 +239,8 @@ function el(tag, attrs = {}, ...kids) {
   return n;
 }
 
-function salveaza() { localStorage.setItem(DB, JSON.stringify(istoric.slice(0, 300))); }
-function salveazaLista() { localStorage.setItem(LST, JSON.stringify(lista_cump)); }
+function salveaza() { localStorage.setItem(DB, JSON.stringify(istoric.slice(0, 300))); programeazaBackup(); }
+function salveazaLista() { localStorage.setItem(LST, JSON.stringify(lista_cump)); programeazaBackup(); }
 
 function factor(it) {
   const base = Number(it.rec.servings) || 1;
@@ -741,6 +746,7 @@ $('#nLista').onclick = () => arataView('lista');
 // ---------- Setari, statistici, backup ----------
 function arataSetari() {
   $('#pref').value = localStorage.getItem(PREF) || '';
+  $('#codAfis').textContent = 'Cod backup al acestui telefon: ' + codBackup() + ' (pastreaza-l secret; il folosesti pe alt telefon).';
 }
 
 function arataStatistici() {
@@ -816,11 +822,114 @@ $('#stergeTot').onclick = () => {
   location.reload();
 };
 
+// ---------- Backup automat in cloud ----------
+let bkpTmr = null, bkpEroare = false;
+
+function codBackup() {
+  let t = localStorage.getItem(TOKEN);
+  if (!t) {
+    t = [...crypto.getRandomValues(new Uint8Array(20))].map(b => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(TOKEN, t);
+  }
+  return t;
+}
+
+function programeazaBackup() {
+  clearTimeout(bkpTmr);
+  bkpTmr = setTimeout(trimiteBackup, 30000);
+}
+
+async function trimiteBackup() {
+  clearTimeout(bkpTmr);
+  bkpTmr = null;
+  if (!istoric.length) return;
+  const continut = JSON.stringify({
+    versiune: 2,
+    data: new Date().toISOString(),
+    istoric,
+    lista: lista_cump,
+    pref: localStorage.getItem(PREF) || ''
+  });
+  try {
+    const r = await fetch(PROXY_IMPLICIT + '/backup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: codBackup(), data: continut })
+    });
+    if (!r.ok) throw new Error(String(r.status));
+    localStorage.setItem(CLOUD_TS, String(Date.now()));
+    bkpEroare = false;
+  } catch {
+    bkpEroare = true;
+  }
+  arataRandBkp();
+}
+
+function arataRandBkp() {
+  const ts = Number(localStorage.getItem(CLOUD_TS) || 0);
+  if (bkpEroare) {
+    $('#rowBkp').textContent = 'Backup automat esuat. Se reincearca la urmatoarea modificare.';
+  } else {
+    $('#rowBkp').textContent = ts
+      ? `Ultimul backup automat: ${new Date(ts).toLocaleString('ro-RO')}`
+      : 'Backup automat: inca nu s-a facut.';
+  }
+}
+
+function aplicaImport(date) {
+  const retete = Array.isArray(date) ? date : (date.istoric || null);
+  if (!Array.isArray(retete)) throw new Error('backup invalid');
+  if (Array.isArray(date.lista)) { lista_cump = date.lista; salveazaLista(); }
+  if (date.pref) localStorage.setItem(PREF, date.pref);
+  let adaugate = 0;
+  for (const x of retete) {
+    if (!x || !x.rec || !x.rec.title || !Array.isArray(x.rec.ingredients) || !Array.isArray(x.rec.steps)) continue;
+    const id = x.id || uid();
+    if (istoric.some(y => y.id === id)) continue;
+    istoric.push({
+      id, q: x.q || x.rec.title, ts: x.ts || new Date().toISOString(),
+      img: x.img || null, rec: x.rec, fav: !!x.fav,
+      porti: x.porti || x.rec.servings, note: x.note || '', gatit: Number(x.gatit) || 0
+    });
+    adaugate++;
+  }
+  istoric.sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
+  salveaza();
+  randeaza();
+  arataStatistici();
+  return adaugate;
+}
+
+$('#restCloud').onclick = async () => {
+  const manual = $('#codCloud').value.trim();
+  if (manual && !/^[a-z0-9]{24,64}$/.test(manual)) { setStare('Codul de backup nu e valid.'); return; }
+  if (manual) localStorage.setItem(TOKEN, manual);
+  setStare('Restaurez din cloud...');
+  try {
+    const r = await fetch(`${PROXY_IMPLICIT}/backup?token=${encodeURIComponent(codBackup())}`);
+    if (r.status === 404) throw new Error('nu exista backup pentru acest cod');
+    if (!r.ok) throw new Error('eroare ' + r.status);
+    const n = aplicaImport(JSON.parse(await r.text()));
+    $('#codCloud').value = '';
+    arataSetari();
+    setStare(`Restaurat din cloud: ${n} retete noi.`);
+  } catch (err) {
+    setStare('Restaurare esuata: ' + err.message);
+  }
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && bkpTmr) trimiteBackup();
+});
+
 // ---------- Pornire ----------
 randeaza();
 arataSetari();
 arataStatistici();
 verificaMemento();
+navigator.storage?.persist?.().catch(() => {});
+arataRandBkp();
+if (istoric.length) programeazaBackup();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
