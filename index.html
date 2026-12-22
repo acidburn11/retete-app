@@ -101,6 +101,7 @@ summary{color:#666;cursor:pointer}
 <div class="nav">
 <button id="nCauta" class="on">Cauta</button>
 <button id="nLista">Lista cumparaturi</button>
+<button id="nPlan">Plan saptamana</button>
 </div>
 
 <div id="vCauta">
@@ -112,6 +113,7 @@ summary{color:#666;cursor:pointer}
 
 <form id="f">
 <input id="q" placeholder="ex: vreau reteta pentru gogosi" autocomplete="off" maxlength="200" required>
+<button type="button" id="mic" hidden>🎤</button>
 <button id="btn">Cauta</button>
 </form>
 <form id="fF">
@@ -124,7 +126,7 @@ summary{color:#666;cursor:pointer}
 <h2 class="sec-t">Istoric</h2>
 <p id="rowBkp" class="meta"></p>
 <input id="cautaIst" placeholder="Filtreaza dupa nume sau ingredient" autocomplete="off">
-<div class="tabs"><button id="tt" class="on">Toate</button><button id="tf">Favorite</button></div>
+<div class="tabs"><button id="tt" class="on">Toate</button><button id="tf">Favorite</button><button id="tp">4+ stele</button></div>
 <div id="istoric"></div>
 <div class="acc">
 <button id="expj">Exporta JSON</button>
@@ -157,6 +159,11 @@ summary{color:#666;cursor:pointer}
 </div>
 <div id="lstLista"></div>
 </div>
+<div id="vPlan" hidden>
+<p class="meta">Bifeaza retetele pentru saptamana. Lista de cumparaturi se face din cantitatile lor, adunate.</p>
+<div id="planLista"></div>
+<div class="acc"><button id="planGen">Adauga ingredientele in lista</button></div>
+</div>
 </main>
 
 <div id="gatit">
@@ -173,6 +180,8 @@ summary{color:#666;cursor:pointer}
 <button type="button" data-min="10">10 min</button>
 <button type="button" data-min="15">15 min</button>
 <button type="button" id="gOpreste">Opreste</button>
+<button type="button" id="gVoce">Citeste pasul</button>
+<button type="button" id="gTaci">Taci</button>
 <span id="gTimer"></span>
 </div>
 <p id="gStare"></p>
@@ -393,13 +402,26 @@ function afiseaza(it) {
   ta.value = it.note || '';
   ta.onchange = () => { it.note = ta.value; salveaza(); };
   card.append(ta);
+  card.append(el('div', { class: 'acc' }, el('span', { class: 'meta', style: 'margin:0' }, 'Nota:'),
+    ...[1, 2, 3, 4, 5].map(n => el('button', {
+      class: 'fav',
+      onclick: () => { it.stele = it.stele === n ? 0 : n; salveaza(); afiseaza(it); randeaza(); }
+    }, n <= (it.stele || 0) ? '★' : '☆'))));
+  const et = el('input', { placeholder: 'Etichete, separate prin virgula', value: (it.etichete || []).join(', ') });
+  et.onchange = () => {
+    it.etichete = et.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    salveaza();
+    randeaza();
+  };
+  card.append(et);
   card.append(el('div', { class: 'acc' },
     el('button', { onclick: () => adaugaLista() }, 'Adauga bifatele in lista'),
     el('button', { onclick: () => deschideGatit(it) }, 'Mod gatit'),
     el('button', { onclick: () => { it.gatit = (it.gatit || 0) + 1; salveaza(); afiseaza(it); setStare(`Notat: gatit de ${it.gatit} ori.`); } }, 'Am gatit'),
     el('button', { onclick: () => { it.fav = !it.fav; salveaza(); afiseaza(it); randeaza(); } },
       it.fav ? '★ Scoate din favorite' : '☆ Adauga la favorite'),
-    el('button', { onclick: () => descarca(numeFisier(rec.title) + '.txt', textReteta(it), 'text/plain') }, 'Descarca TXT')));
+    el('button', { onclick: () => descarca(numeFisier(rec.title) + '.txt', textReteta(it), 'text/plain') }, 'Descarca TXT'),
+    el('button', { onclick: () => partajeaza(it) }, 'Partajeaza')));
   r.append(card);
 }
 
@@ -556,18 +578,20 @@ $('#gOpreste').onclick = opresteTimer;
 function filtrate() {
   const t = $('#cautaIst').value.trim().toLowerCase();
   return istoric.filter(x =>
-    (filtru !== 'fav' || x.fav) &&
+    (filtru === 'toate' || (filtru === 'fav' ? x.fav : (x.stele || 0) >= 4)) &&
     (!t ||
       x.rec.title.toLowerCase().includes(t) ||
       String(x.q).toLowerCase().includes(t) ||
-      x.rec.ingredients.some(i => String(i.name).toLowerCase().includes(t))));
+      x.rec.ingredients.some(i => String(i.name).toLowerCase().includes(t)) ||
+      (x.etichete || []).some(e => e.includes(t))));
 }
 
 function randeaza() {
   const box = $('#istoric');
   box.replaceChildren();
-  $('#tt').classList.toggle('on', filtru !== 'fav');
+  $('#tt').classList.toggle('on', filtru === 'toate');
   $('#tf').classList.toggle('on', filtru === 'fav');
+  $('#tp').classList.toggle('on', filtru === 'top');
   const afisate = filtrate();
   if (!afisate.length) {
     const cautare = $('#cautaIst').value.trim();
@@ -613,7 +637,7 @@ async function cauta(q) {
   try {
     const rec = await genereaza(q);
     const img = await imagine(rec.wiki_title || rec.title);
-    const it = { id: uid(), q, ts: new Date().toISOString(), img, rec, fav: false, porti: rec.servings, note: '', gatit: 0 };
+    const it = { id: uid(), q, ts: new Date().toISOString(), img, rec, fav: false, porti: rec.servings, note: '', gatit: 0, stele: 0, etichete: [] };
     istoric.unshift(it);
     salveaza();
     afiseaza(it);
@@ -644,6 +668,7 @@ $('#fF').onsubmit = e => {
 $('#cautaIst').oninput = randeaza;
 $('#tt').onclick = () => { filtru = 'toate'; randeaza(); };
 $('#tf').onclick = () => { filtru = 'fav'; randeaza(); };
+$('#tp').onclick = () => { filtru = 'top'; randeaza(); };
 
 $('#expj').onclick = () => {
   const l = filtrate();
@@ -675,7 +700,7 @@ $('#imp').onchange = async e => {
       istoric.push({
         id, q: x.q || x.rec.title, ts: x.ts || new Date().toISOString(),
         img: x.img || null, rec: x.rec, fav: !!x.fav,
-        porti: x.porti || x.rec.servings, note: x.note || '', gatit: Number(x.gatit) || 0
+        porti: x.porti || x.rec.servings, note: x.note || '', gatit: Number(x.gatit) || 0, stele: Number(x.stele) || 0, etichete: Array.isArray(x.etichete) ? x.etichete : []
       });
       adaugate++;
     }
@@ -733,15 +758,18 @@ $('#lstergeBif').onclick = () => { lista_cump = lista_cump.filter(x => !x.done);
 $('#lgoleste').onclick = () => { if (confirm('Golesti lista?')) { lista_cump = []; salveazaLista(); randeazaLista(); } };
 
 function arataView(v) {
-  const cauta = v === 'cauta';
-  $('#vCauta').hidden = !cauta;
-  $('#vLista').hidden = cauta;
-  $('#nCauta').classList.toggle('on', cauta);
-  $('#nLista').classList.toggle('on', !cauta);
-  if (!cauta) randeazaLista();
+  $('#vCauta').hidden = v !== 'cauta';
+  $('#vLista').hidden = v !== 'lista';
+  $('#vPlan').hidden = v !== 'plan';
+  $('#nCauta').classList.toggle('on', v === 'cauta');
+  $('#nLista').classList.toggle('on', v === 'lista');
+  $('#nPlan').classList.toggle('on', v === 'plan');
+  if (v === 'lista') randeazaLista();
+  if (v === 'plan') randeazaPlan();
 }
 $('#nCauta').onclick = () => arataView('cauta');
 $('#nLista').onclick = () => arataView('lista');
+$('#nPlan').onclick = () => arataView('plan');
 
 // ---------- Setari, statistici, backup ----------
 function arataSetari() {
@@ -889,7 +917,7 @@ function aplicaImport(date) {
     istoric.push({
       id, q: x.q || x.rec.title, ts: x.ts || new Date().toISOString(),
       img: x.img || null, rec: x.rec, fav: !!x.fav,
-      porti: x.porti || x.rec.servings, note: x.note || '', gatit: Number(x.gatit) || 0
+      porti: x.porti || x.rec.servings, note: x.note || '', gatit: Number(x.gatit) || 0, stele: Number(x.stele) || 0, etichete: Array.isArray(x.etichete) ? x.etichete : []
     });
     adaugate++;
   }
@@ -921,6 +949,91 @@ $('#restCloud').onclick = async () => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && bkpTmr) trimiteBackup();
 });
+
+// ---------- Partajare, voce, plan ----------
+async function partajeaza(it) {
+  const text = textReteta(it);
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: it.rec.title, text });
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    setStare('Reteta a fost copiata.');
+  } catch {
+    setStare('Nu am putut partaja reteta.');
+  }
+}
+
+function citeste(text) {
+  if (!('speechSynthesis' in window)) { setStare('Telefonul nu are citire vocala.'); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ro-RO';
+  u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+
+$('#gVoce').onclick = () => { if (gItem) citeste(`Pasul ${gPas + 1}. ${gItem.rec.steps[gPas] || ''}`); };
+$('#gTaci').onclick = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); };
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  $('#mic').hidden = false;
+  $('#mic').onclick = () => {
+    const rec = new SR();
+    rec.lang = 'ro-RO';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = e => {
+      $('#q').value = e.results[0][0].transcript.trim().slice(0, 200);
+      $('#f').dispatchEvent(new Event('submit', { cancelable: true }));
+    };
+    rec.onerror = e => setStare('Microfon: ' + e.error);
+    rec.start();
+    setStare('Spune reteta...');
+  };
+}
+
+function randeazaPlan() {
+  const box = $('#planLista');
+  box.replaceChildren();
+  if (!istoric.length) { box.append(el('p', { class: 'meta' }, 'Nu ai retete salvate inca.')); return; }
+  for (const it of istoric) {
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.dataset.id = String(it.id);
+    box.append(el('label', { class: 'lista-it' }, cb, el('span', { style: 'flex:1' }, it.rec.title)));
+  }
+}
+
+function genereazaPlan() {
+  const alese = [...$('#planLista').querySelectorAll('input:checked')]
+    .map(cb => istoric.find(x => String(x.id) === cb.dataset.id))
+    .filter(Boolean);
+  if (!alese.length) { setStare('Bifeaza cel putin o reteta.'); return; }
+  const agregate = new Map();
+  for (const it of alese) {
+    const f = factor(it);
+    for (const i of it.rec.ingredients) {
+      const cheie = String(i.name).trim().toLowerCase() + '|' + i.unit;
+      const v = Number(i.qty) * f;
+      if (agregate.has(cheie)) agregate.get(cheie).qty += v;
+      else agregate.set(cheie, { name: i.name, unit: i.unit, cat: i.cat || 'altele', qty: v });
+    }
+  }
+  for (const a of agregate.values()) {
+    lista_cump.push({ id: uid(), text: `${cantitate(a.qty, a.unit)} ${a.unit} ${a.name} (plan)`, done: false, cat: a.cat });
+  }
+  salveazaLista();
+  setStare(`Lista a fost completata din ${alese.length} retete.`);
+}
+
+$('#planGen').onclick = genereazaPlan;
 
 // ---------- Pornire ----------
 randeaza();
