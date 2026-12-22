@@ -989,16 +989,34 @@ if (SR) {
     rec.lang = 'ro-RO';
     rec.interimResults = false;
     rec.maxAlternatives = 1;
+    let limita = null;
+    const opreste = () => {
+      clearTimeout(limita);
+      try { rec.abort(); } catch {}
+    };
     rec.onresult = e => {
+      clearTimeout(limita);
       $('#q').value = e.results[0][0].transcript.trim().slice(0, 200);
       $('#f').dispatchEvent(new Event('submit', { cancelable: true }));
     };
-    rec.onerror = e => setStare(e.error === 'no-speech' ? 'Nu am auzit nimic. Apasa din nou microfonul.' : 'Microfon: ' + e.error);
+    rec.onerror = e => {
+      clearTimeout(limita);
+      setStare(e.error === 'no-speech' ? 'Nu am auzit nimic. Apasa din nou microfonul.' : 'Microfon: ' + e.error);
+    };
     rec.onend = () => {
+      clearTimeout(limita);
       if ($('#stare').textContent === 'Spune reteta...') setStare('Nu am inteles reteta. Apasa din nou microfonul.');
     };
-    rec.start();
-    setStare('Spune reteta...');
+    try {
+      rec.start();
+      setStare('Spune reteta... (oprire automata dupa 8 secunde)');
+      limita = setTimeout(() => {
+        opreste();
+        setStare('Nu am inteles reteta. Apasa din nou microfonul.');
+      }, 8000);
+    } catch (err) {
+      setStare('Microfonul nu poate porni: ' + err.message);
+    }
   };
 }
 
