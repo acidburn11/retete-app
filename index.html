@@ -76,6 +76,12 @@ summary{color:#666;cursor:pointer}
 #gatit.t-sepia .lect button.on{background:#8a5a2b;color:#fff}
 #gatit.t-clar .timer button,#gatit.t-clar .lect button{background:#eee;color:#333}
 #gatit.t-clar .lect button.on{background:#e07a1f;color:#fff}
+#gatit .chat{margin-top:16px}
+#gatit #chatLog{max-height:30vh;overflow:auto;font-size:15px;line-height:1.5}
+#gatit #chatLog p{margin:6px 0}
+#gatit .chat button{padding:10px 14px;font-size:15px}
+#gatit.t-intunecat input{background:#2a2725;color:#e8e4dc;border-color:#444}
+#gatit.t-sepia input{background:#fffaf0;color:#3b2f22;border-color:#cbb995}
 @media (prefers-color-scheme: dark){
   body,#gatit{background:#1c1a17;color:#eee}
   input,textarea{background:#2a2725;border-color:#444;color:#eee}
@@ -174,6 +180,13 @@ summary{color:#666;cursor:pointer}
 <span class="meta" style="margin:0">Text:</span>
 <button type="button" id="fontMic">A−</button>
 <button type="button" id="fontMare">A+</button>
+</div>
+<div class="chat">
+<div id="chatLog"></div>
+<form id="fC">
+<input id="qC" placeholder="Intreaba ceva despre reteta" maxlength="200" autocomplete="off">
+<button>Intreaba</button>
+</form>
 </div>
 </div>
 
@@ -411,6 +424,7 @@ document.addEventListener('visibilitychange', () => {
 function deschideGatit(it) {
   gItem = it;
   gPas = 0;
+  $('#chatLog').replaceChildren();
   $('#gatit').classList.add('on');
   tineEcranul(true);
   arataPas();
@@ -487,6 +501,39 @@ document.querySelectorAll('#gatit [data-tema]').forEach(b => {
 $('#fontMic').onclick = () => { lectura.marime = Math.max(1.2, +(lectura.marime - 0.2).toFixed(1)); salveazaLectura(); };
 $('#fontMare').onclick = () => { lectura.marime = Math.min(2.4, +(lectura.marime + 0.2).toFixed(1)); salveazaLectura(); };
 aplicaLectura();
+
+// ---------- Intrebari in timpul gatitului ----------
+const CHAT_SYS = 'Esti un asistent de bucatarie. Raspunde scurt si clar, in limba intrebarii; daca intrebarea e in romana, scrie fara diacritice.';
+
+async function intreaba(intrebare) {
+  const pas = gItem.rec.steps[gPas] || '';
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: `${CHAT_SYS}\nReteta: ${gItem.rec.title}. Pasul curent: ${pas}` }] },
+    contents: [{ role: 'user', parts: [{ text: intrebare }] }],
+    generationConfig: { maxOutputTokens: 400 }
+  });
+  const corp = await apeleaza(body);
+  const d = JSON.parse(corp);
+  return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim() || 'Nu am un raspuns.';
+}
+
+$('#fC').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('#qC').value.trim();
+  if (!q || !gItem) return;
+  $('#qC').value = '';
+  const log = $('#chatLog');
+  log.append(el('p', {}, el('strong', {}, 'Tu: '), q));
+  const raspuns = el('p', {}, 'Gandesc...');
+  log.append(raspuns);
+  log.scrollTop = log.scrollHeight;
+  try {
+    raspuns.textContent = await intreaba(q);
+  } catch (err) {
+    raspuns.textContent = 'Eroare: ' + err.message;
+  }
+  log.scrollTop = log.scrollHeight;
+};
 
 $('#gInchide').onclick = inchideGatit;
 $('#gInapoi').onclick = () => { if (gPas > 0) { gPas--; arataPas(); } };
