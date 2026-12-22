@@ -993,7 +993,10 @@ if (SR) {
       $('#q').value = e.results[0][0].transcript.trim().slice(0, 200);
       $('#f').dispatchEvent(new Event('submit', { cancelable: true }));
     };
-    rec.onerror = e => setStare('Microfon: ' + e.error);
+    rec.onerror = e => setStare(e.error === 'no-speech' ? 'Nu am auzit nimic. Apasa din nou microfonul.' : 'Microfon: ' + e.error);
+    rec.onend = () => {
+      if ($('#stare').textContent === 'Spune reteta...') setStare('Nu am inteles reteta. Apasa din nou microfonul.');
+    };
     rec.start();
     setStare('Spune reteta...');
   };
