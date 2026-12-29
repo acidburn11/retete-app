@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="Retete">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
-<meta name="theme-color" content="#fff8f0">
+<meta name="theme-color" content="#4f46e5">
 <title>Retete</title>
 <style>
 *{box-sizing:border-box}
@@ -93,6 +93,53 @@ summary{color:#666;cursor:pointer}
   .ph{background:#3a3632}
   .lista-it.done span{color:#777}
 }
+:root{--acc:#4f46e5;--acc2:#7c3aed;--bg:#f5f6fb;--card:#fff;--txt:#1e1b3a;--mut:#6b7280;--line:#e5e7eb}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,system-ui,"SF Pro Text",sans-serif;-webkit-font-smoothing:antialiased}
+main{padding:20px 16px 48px}
+h1{font-size:2rem;font-weight:800;letter-spacing:-.03em;background:linear-gradient(135deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2.sec-t{font-size:1.05rem;font-weight:700;color:var(--txt)}
+h3{font-weight:700;color:var(--txt)}
+input,textarea{border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--txt);padding:13px 14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+input:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px rgba(79,70,229,.15)}
+button{background:linear-gradient(135deg,var(--acc),var(--acc2));border-radius:14px;font-weight:600;box-shadow:0 4px 12px rgba(79,70,229,.25);transition:transform .1s}
+button:active{transform:scale(.97)}
+button.sec{background:#fff;color:var(--acc);border:1px solid var(--line);box-shadow:none}
+.nav{background:#fff;border-radius:16px;padding:4px;gap:4px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.nav button,.tabs button{background:transparent;color:var(--mut);box-shadow:none;flex:1;border-radius:12px;font-weight:600}
+.nav button.on,.tabs button.on{background:var(--acc);color:#fff;box-shadow:0 2px 8px rgba(79,70,229,.3)}
+.tabs{background:#fff;border-radius:14px;padding:4px;gap:4px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.meta{color:var(--mut)}
+.ok{color:#059669;font-weight:600}
+.card{background:var(--card);border:1px solid #eef0f6;border-radius:20px;padding:18px;box-shadow:0 2px 14px rgba(30,27,58,.07)}
+.card img{border-radius:16px}
+.card h2{font-weight:800;letter-spacing:-.02em}
+.porti button,.acc button{background:#eef0ff;color:var(--acc);box-shadow:none;margin:0}
+.acc button{background:#eef0ff;color:var(--acc)}
+.hist{border-radius:14px;padding:10px;margin:0 -10px;border-bottom:none;transition:background .15s}
+.hist:active{background:#eef0ff}
+.hist img,.ph{border-radius:14px;background:linear-gradient(135deg,#e0e7ff,#ede9fe)}
+.fav{color:#f59e0b}
+.lista-it{border-bottom:1px solid var(--line)}
+summary{color:var(--mut);font-weight:600}
+#gatit{background:var(--bg)}
+#gatit .pas{font-weight:600}
+#gatit .timer button,#gatit .lect button{background:#eef0ff;color:var(--acc);box-shadow:none}
+#gatit .lect button.on,#gatit.t-clar .lect button.on,#gatit.t-sepia .lect button.on,#gatit.t-intunecat .lect button.on{background:var(--acc);color:#fff}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#0f0e1a;--card:#1a1932;--txt:#eeeefc;--mut:#9a9ab8;--line:#2e2c4a}
+  body,#gatit{background:var(--bg);color:var(--txt)}
+  input,textarea{background:#23213b;color:var(--txt);border-color:var(--line)}
+  .nav,.tabs{background:var(--card)}
+  .card{background:var(--card);border-color:var(--line);box-shadow:none}
+  .porti button,.acc button,#gatit .timer button,#gatit .lect button{background:#26244a;color:#c7c4ff}
+  button.sec{background:#23213b;color:#c7c4ff;border-color:var(--line)}
+  .hist:active{background:#26244a}
+  .hist img,.ph{background:#26244a}
+  .lista-it{border-color:var(--line)}
+}
+.teme{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:10px;padding:4px}
+.sw{width:100%;aspect-ratio:1;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.sw.on{outline:3px solid var(--acc);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -130,6 +177,8 @@ summary{color:#666;cursor:pointer}
 <details id="setari">
 <summary>Setari</summary>
 <input id="pref" placeholder="Preferinte, ex: fara lactate, vegetarian" autocomplete="off" style="width:100%;flex:none;margin-top:8px">
+<p class="meta" style="margin:12px 0 0">Tema aplicatiei (alege din cele 20):</p>
+<div id="teme" class="teme"></div>
 <div class="acc">
 <button type="button" id="verifica">Verifica conexiunea</button>
 <button type="button" id="bkpAcum">Fa backup in cloud acum</button>
@@ -750,6 +799,49 @@ $('#nLista').onclick = () => arataView('lista');
 $('#nPlan').onclick = () => arataView('plan');
 
 // ---------- Setari, statistici, backup ----------
+const TEMA = 'retete_tema';
+const TEME = [
+  ['Indigo', '#4f46e5', '#7c3aed', '#f5f6fb', '#eef0ff'],
+  ['Ocean', '#0284c7', '#0d9488', '#f0f9ff', '#e0f2fe'],
+  ['Smarald', '#059669', '#10b981', '#f0fdf4', '#dcfce7'],
+  ['Trandafir', '#db2777', '#f43f5e', '#fff1f5', '#ffe4ec'],
+  ['Portocaliu', '#ea580c', '#f59e0b', '#fff7ed', '#ffedd5'],
+  ['Violet', '#7e22ce', '#c026d3', '#faf5ff', '#f3e8ff'],
+  ['Cer', '#2563eb', '#06b6d4', '#eff6ff', '#dbeafe'],
+  ['Lime', '#65a30d', '#84cc16', '#f7fee7', '#ecfccb'],
+  ['Corai', '#f43f5e', '#fb923c', '#fff5f5', '#ffe4e6'],
+  ['Turcoaz', '#0f766e', '#14b8a6', '#f0fdfa', '#ccfbf1'],
+  ['Miere', '#b45309', '#eab308', '#fefce8', '#fef9c3'],
+  ['Grafit', '#334155', '#64748b', '#f8fafc', '#e2e8f0'],
+  ['Fuchsia', '#a21caf', '#ec4899', '#fdf4ff', '#fae8ff'],
+  ['Menta', '#0d9488', '#22c55e', '#f0fdf4', '#d1fae5'],
+  ['Mov adanc', '#4c1d95', '#7c3aed', '#f5f3ff', '#ede9fe'],
+  ['Caramel', '#92400e', '#d97706', '#fffbeb', '#fef3c7'],
+  ['Ciclam', '#be185d', '#8b5cf6', '#fdf2f8', '#fce7f3'],
+  ['Albastru regal', '#1e3a8a', '#3b82f6', '#eff6ff', '#dbeafe'],
+  ['Piersica', '#e11d48', '#fb7185', '#fff7f5', '#ffe4e1'],
+  ['Negru elegant', '#111827', '#4b5563', '#f9fafb', '#e5e7eb']
+];
+
+function aplicaTema(i) {
+  const t = TEME[i];
+  const st = document.documentElement.style;
+  st.setProperty('--acc', t[1]);
+  st.setProperty('--acc2', t[2]);
+  st.setProperty('--soft', t[4]);
+  if (!matchMedia('(prefers-color-scheme: dark)').matches) st.setProperty('--bg', t[3]);
+  localStorage.setItem(TEMA, String(i));
+  document.querySelectorAll('.sw').forEach((b, j) => b.classList.toggle('on', j === i));
+}
+
+const grilaTeme = $('#teme');
+TEME.forEach((t, i) => grilaTeme.append(el('button', {
+  type: 'button', class: 'sw', title: t[0], 'aria-label': 'Tema ' + t[0],
+  style: `background:linear-gradient(135deg,${t[1]},${t[2]})`,
+  onclick: () => { aplicaTema(i); setSetari('Tema aplicata: ' + t[0] + '.'); }
+})));
+aplicaTema(Number(localStorage.getItem(TEMA)) || 0);
+
 function arataSetari() {
   $('#pref').value = localStorage.getItem(PREF) || '';
   $('#codAfis').textContent = 'Cod backup al acestui telefon: ' + codBackup() + ' (pastreaza-l secret; il folosesti pe alt telefon).';
