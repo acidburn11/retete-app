@@ -137,6 +137,12 @@ summary{color:var(--mut);font-weight:600}
   .hist img,.ph{background:#26244a}
   .lista-it{border-color:var(--line)}
 }
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ico{background:#fff;color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.08);border:1px solid var(--line);font-size:20px;padding:6px 14px;margin:0}
+#setari{margin-top:0}
+#setari summary{list-style:none;font-size:1.2rem;font-weight:800;color:var(--txt);cursor:pointer;margin-bottom:8px}
+#setari summary::-webkit-details-marker{display:none}
+#setari[open]{position:fixed;inset:0;z-index:30;background:var(--bg);padding:20px 16px 40px;overflow:auto;margin:0}
 .teme{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:10px;padding:4px}
 .sw{width:100%;aspect-ratio:1;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .sw.on{outline:3px solid var(--acc);outline-offset:2px}
@@ -144,7 +150,7 @@ summary{color:var(--mut);font-weight:600}
 </head>
 <body>
 <main>
-<h1>Retete</h1>
+<div class="top"><h1>Retete</h1><button type="button" id="burger" class="ico" aria-label="Setari">☰</button></div>
 <div class="nav">
 <button id="nCauta" class="on">Cauta</button>
 <button id="nLista">Lista cumparaturi</button>
@@ -171,11 +177,10 @@ summary{color:var(--mut);font-weight:600}
 <div class="acc">
 <button id="expj">Exporta JSON</button>
 <button id="expt">Exporta TXT</button>
-<button id="sterge" class="sec">Sterge istoricul</button>
 </div>
 
 <details id="setari">
-<summary>Setari</summary>
+<summary>✕ Setari</summary>
 <input id="pref" placeholder="Preferinte, ex: fara lactate, vegetarian" autocomplete="off" style="width:100%;flex:none;margin-top:8px">
 <p class="meta" style="margin:12px 0 0">Tema aplicatiei (alege din cele 20):</p>
 <div id="teme" class="teme"></div>
@@ -422,7 +427,10 @@ function afiseaza(it) {
   const rec = it.rec, f = factor(it);
   const card = el('div', { class: 'card' });
   if (it.img) card.append(el('img', { src: it.img, alt: '' }));
-  card.append(el('h2', {}, rec.title));
+  card.append(el('h2', {}, rec.title, ' ', el('button', {
+    class: 'fav', title: 'Favorite',
+    onclick: () => { it.fav = !it.fav; salveaza(); afiseaza(it); randeaza(); }
+  }, it.fav ? '★' : '☆')));
   card.append(el('div', { class: 'meta' }, `Pregatire: ${rec.prep_min} min · Gatire: ${rec.cook_min} min`));
   card.append(el('div', { class: 'porti' },
     el('span', {}, 'Portii:'),
@@ -458,9 +466,6 @@ function afiseaza(it) {
     el('button', { onclick: () => adaugaLista() }, 'Adauga bifatele in lista'),
     el('button', { onclick: () => deschideGatit(it) }, 'Mod gatit'),
     el('button', { onclick: () => { it.gatit = (it.gatit || 0) + 1; salveaza(); afiseaza(it); setStare(`Notat: gatit de ${it.gatit} ori.`); } }, 'Am gatit'),
-    el('button', { onclick: () => { it.fav = !it.fav; salveaza(); afiseaza(it); randeaza(); } },
-      it.fav ? '★ Scoate din favorite' : '☆ Adauga la favorite'),
-    el('button', { onclick: () => descarca(numeFisier(rec.title) + '.txt', textReteta(it), 'text/plain') }, 'Descarca TXT'),
     el('button', { onclick: () => partajeaza(it) }, 'Partajeaza')));
   card.append(el('h3', {}, 'Discuta cu AI-ul despre reteta'));
   const logR = el('div', { id: 'recLog' });
@@ -742,14 +747,6 @@ $('#expt').onclick = () => {
 };
 
 
-$('#sterge').onclick = () => {
-  if (!confirm('Stergi tot istoricul?')) return;
-  istoric = [];
-  salveaza();
-  randeaza();
-  arataStatistici();
-  $('#rezultat').replaceChildren();
-};
 
 // ---------- Lista de cumparaturi ----------
 function randeazaLista() {
@@ -856,6 +853,7 @@ function arataStatistici() {
 }
 
 $('#setari').ontoggle = arataStatistici;
+$('#burger').onclick = () => { $('#setari').open = true; };
 
 $('#pref').onchange = () => {
   localStorage.setItem(PREF, $('#pref').value.trim());
