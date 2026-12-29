@@ -142,7 +142,9 @@ summary{color:var(--mut);font-weight:600}
 #setari{margin-top:0}
 #setari summary{list-style:none;font-size:1.2rem;font-weight:800;color:var(--txt);cursor:pointer;margin-bottom:8px}
 #setari summary::-webkit-details-marker{display:none}
+#setari:not([open]){display:none}
 #setari[open]{position:fixed;inset:0;z-index:30;background:var(--bg);padding:20px 16px 40px;overflow:auto;margin:0}
+#setari[open] summary::after{content:"  ✕";color:var(--mut)}
 .teme{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:10px;padding:4px}
 .sw{width:100%;aspect-ratio:1;padding:0;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .sw.on{outline:3px solid var(--acc);outline-offset:2px}
@@ -180,7 +182,7 @@ summary{color:var(--mut);font-weight:600}
 </div>
 
 <details id="setari">
-<summary>✕ Setari</summary>
+<summary>Setari</summary>
 <input id="pref" placeholder="Preferinte, ex: fara lactate, vegetarian" autocomplete="off" style="width:100%;flex:none;margin-top:8px">
 <p class="meta" style="margin:12px 0 0">Tema aplicatiei (alege din cele 20):</p>
 <div id="teme" class="teme"></div>
