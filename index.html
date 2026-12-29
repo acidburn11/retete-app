@@ -105,12 +105,6 @@ summary{color:#666;cursor:pointer}
 </div>
 
 <div id="vCauta">
-<div id="memento" class="memento" hidden>
-<span>Nu ai facut backup de peste 7 zile.</span>
-<button type="button" id="mFa">Fa backup acum</button>
-<button type="button" id="mMaiTarziu" class="sec">Mai tarziu</button>
-</div>
-
 <form id="f">
 <input id="q" placeholder="ex: vreau reteta pentru gogosi" autocomplete="off" maxlength="200" required>
 <button id="btn">Cauta</button>
@@ -132,15 +126,12 @@ summary{color:#666;cursor:pointer}
 <button id="expt">Exporta TXT</button>
 <button id="sterge" class="sec">Sterge istoricul</button>
 </div>
-<input id="imp" type="file" accept="application/json,.json" hidden>
 
 <details id="setari">
 <summary>Setari</summary>
 <input id="pref" placeholder="Preferinte, ex: fara lactate, vegetarian" autocomplete="off" style="width:100%;flex:none;margin-top:8px">
 <div class="acc">
 <button type="button" id="verifica">Verifica conexiunea</button>
-<button type="button" id="backup">Salveaza backup</button>
-<button type="button" id="restaureaza">Restaureaza backup</button>
 <button type="button" id="stergeTot" class="sec">Sterge toate datele</button>
 </div>
 <p id="vstare" class="ok"></p>
@@ -700,38 +691,6 @@ $('#expt').onclick = () => {
   descarca(filtru === 'fav' ? 'retete-favorite.txt' : 'retete.txt', l.map(textReteta).join('\n\n----------\n\n'), 'text/plain');
 };
 
-$('#restaureaza').onclick = () => $('#imp').click();
-$('#imp').onchange = async e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  try {
-    const date = JSON.parse(await f.text());
-    const retete = Array.isArray(date) ? date : (date.istoric || null);
-    if (!Array.isArray(retete)) throw new Error('fisierul nu contine retete');
-    if (Array.isArray(date.lista)) { lista_cump = date.lista; salveazaLista(); }
-    if (date.pref) localStorage.setItem(PREF, date.pref);
-    let adaugate = 0;
-    for (const x of retete) {
-      if (!x || !x.rec || !x.rec.title || !Array.isArray(x.rec.ingredients) || !Array.isArray(x.rec.steps)) continue;
-      const id = x.id || uid();
-      if (istoric.some(y => y.id === id)) continue;
-      istoric.push({
-        id, q: x.q || x.rec.title, ts: x.ts || new Date().toISOString(),
-        img: x.img || null, rec: x.rec, fav: !!x.fav,
-        porti: x.porti || x.rec.servings, note: x.note || '', gatit: Number(x.gatit) || 0, stele: Number(x.stele) || 0, etichete: Array.isArray(x.etichete) ? x.etichete : []
-      });
-      adaugate++;
-    }
-    istoric.sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
-    salveaza();
-    randeaza();
-    arataStatistici();
-    setStare(`Importate: ${adaugate} retete.`);
-  } catch (err) {
-    setStare('Import esuat: ' + err.message);
-  }
-  e.target.value = '';
-};
 
 $('#sterge').onclick = () => {
   if (!confirm('Stergi tot istoricul?')) return;
@@ -823,45 +782,7 @@ async function verifica() {
   }
 }
 
-async function faBackup() {
-  const continut = JSON.stringify({
-    versiune: 2,
-    data: new Date().toISOString(),
-    istoric,
-    lista: lista_cump,
-    pref: localStorage.getItem(PREF) || ''
-  }, null, 2);
-  const nume = 'retete-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-  const fisier = new File([continut], nume, { type: 'application/json' });
-  const reusit = () => {
-    localStorage.setItem(BKP, String(Date.now()));
-    $('#memento').hidden = true;
-  };
-  if (navigator.canShare && navigator.canShare({ files: [fisier] })) {
-    try {
-      await navigator.share({ files: [fisier], title: 'Backup retete' });
-      reusit();
-      setStare('Backup trimis.');
-      return;
-    } catch (e) {
-      if (e.name === 'AbortError') return;
-    }
-  }
-  descarca(nume, continut, 'application/json');
-  reusit();
-  setStare('Backup descarcat. Salveaza-l in Files (iCloud Drive) sau in Google Drive.');
-}
-
-function verificaMemento() {
-  const ultim = Number(localStorage.getItem(BKP) || 0);
-  const trecut = Date.now() - ultim > 7 * 24 * 3600 * 1000;
-  $('#memento').hidden = !(istoric.length && trecut);
-}
-
-$('#mFa').onclick = faBackup;
-$('#mMaiTarziu').onclick = () => { localStorage.setItem(BKP, String(Date.now())); $('#memento').hidden = true; };
 $('#verifica').onclick = verifica;
-$('#backup').onclick = faBackup;
 $('#stergeTot').onclick = () => {
   if (!confirm('Stergi toate retetele, lista, preferintele si setarile?')) return;
   [KEY, PKEY, PREF, DB, LST, BKP].forEach(k => localStorage.removeItem(k));
@@ -1111,7 +1032,6 @@ $('#planGen').onclick = genereazaPlan;
 randeaza();
 arataSetari();
 arataStatistici();
-verificaMemento();
 navigator.storage?.persist?.().catch(() => {});
 arataRandBkp();
 if (istoric.length) programeazaBackup();
