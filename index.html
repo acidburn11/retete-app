@@ -421,7 +421,26 @@ function afiseaza(it) {
       it.fav ? '★ Scoate din favorite' : '☆ Adauga la favorite'),
     el('button', { onclick: () => descarca(numeFisier(rec.title) + '.txt', textReteta(it), 'text/plain') }, 'Descarca TXT'),
     el('button', { onclick: () => partajeaza(it) }, 'Partajeaza')));
+  card.append(el('h3', {}, 'Discuta cu AI-ul despre reteta'));
+  const logR = el('div', { id: 'recLog' });
+  for (const m of (it.chat || [])) {
+    logR.append(el('p', {}, el('strong', {}, m.r === 'user' ? 'Tu: ' : 'AI: '), m.t));
+  }
+  card.append(logR);
+  const fR = el('form', {}, el('input', { id: 'recQ', placeholder: 'Ex: fara lapte, sau fa-o mai dulce', maxlength: '200', autocomplete: 'off' }), el('button', {}, 'Trimite'));
+  fR.onsubmit = e => {
+    e.preventDefault();
+    const t = $('#recQ').value.trim();
+    if (t) trimiteRecetei(it, t);
+  };
+  card.append(fR);
+  if (it.anterior) {
+    card.append(el('div', { class: 'acc' }, el('button', {
+      onclick: () => { it.rec = it.anterior; it.anterior = null; salveaza(); afiseaza(it); }
+    }, 'Revino la reteta anterioara')));
+  }
   r.append(card);
+  if (logR.lastChild) logR.scrollTop = logR.scrollHeight;
 }
 
 // ---------- Mod gatit ----------
@@ -948,6 +967,40 @@ $('#restCloud').onclick = async () => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && bkpTmr) trimiteBackup();
 });
+
+// ---------- Discutie AI despre reteta ----------
+const SYSTEM_REC = `Esti un asistent de bucatarie care discuta despre o reteta salvata. Raspunzi DOAR cu JSON valid: {"reply": "raspuns scurt pentru utilizator", "recipe": null sau reteta completa modificata}.
+Daca utilizatorul cere o schimbare (ingredient inlocuit, alt gust, alte porti), pune in recipe toata reteta modificata, cu aceleasi campuri ca reteta curenta (title, wiki_title, servings, prep_min, cook_min, ingredients cu name/qty/unit/cat, steps, notes). Daca e doar o intrebare, recipe este null.
+Respecta regulile: cantitati metrice (g, kg, mg, ml, l, buc), qty numar, temperaturi in Celsius, cat din categoriile cunoscute. Daca cererea e in romana, scrie fara diacritice.`;
+
+async function trimiteRecetei(it, mesaj) {
+  $('#recQ').value = '';
+  it.chat = [...(it.chat || []), { r: 'user', t: mesaj }].slice(-20);
+  setStare('AI-ul lucreaza la reteta...');
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: `${SYSTEM_REC}\nReteta curenta (JSON): ${JSON.stringify(it.rec)}` }] },
+    contents: [{ role: 'user', parts: [{ text: mesaj }] }],
+    generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 3000 }
+  });
+  try {
+    const corp = await apeleaza(body);
+    const d = JSON.parse(corp);
+    const txt = (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    const r = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    it.chat = [...it.chat, { r: 'ai', t: String(r.reply || 'Gata.') }].slice(-20);
+    if (r.recipe && r.recipe.title && Array.isArray(r.recipe.ingredients) && Array.isArray(r.recipe.steps)) {
+      it.anterior = it.rec;
+      it.rec = { ...it.rec, ...r.recipe };
+      it.porti = Number(r.recipe.servings) || it.porti;
+    }
+    setStare('');
+  } catch (err) {
+    it.chat = [...it.chat, { r: 'ai', t: 'Eroare: ' + err.message }].slice(-20);
+    setStare('');
+  }
+  salveaza();
+  afiseaza(it);
+}
 
 // ---------- Partajare, voce, plan ----------
 async function partajeaza(it) {
