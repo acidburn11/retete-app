@@ -132,6 +132,7 @@ summary{color:#666;cursor:pointer}
 <input id="pref" placeholder="Preferinte, ex: fara lactate, vegetarian" autocomplete="off" style="width:100%;flex:none;margin-top:8px">
 <div class="acc">
 <button type="button" id="verifica">Verifica conexiunea</button>
+<button type="button" id="bkpAcum">Fa backup in cloud acum</button>
 <button type="button" id="stergeTot" class="sec">Sterge toate datele</button>
 </div>
 <p id="vstare" class="ok"></p>
@@ -806,10 +807,12 @@ function programeazaBackup() {
   bkpTmr = setTimeout(trimiteBackup, 30000);
 }
 
-async function trimiteBackup() {
+function setSetari(t) { $('#vstare').textContent = t; }
+
+async function trimiteBackup(manual = false) {
   clearTimeout(bkpTmr);
   bkpTmr = null;
-  if (!istoric.length) return;
+  if (!istoric.length) { if (manual) setSetari('Nu ai retete salvate, nimic de dus in cloud.'); return; }
   const continut = JSON.stringify({
     versiune: 2,
     data: new Date().toISOString(),
@@ -823,11 +826,13 @@ async function trimiteBackup() {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ token: codBackup(), data: continut })
     });
-    if (!r.ok) throw new Error(String(r.status));
+    if (!r.ok) throw new Error('eroare ' + r.status);
     localStorage.setItem(CLOUD_TS, String(Date.now()));
     bkpEroare = false;
-  } catch {
+    if (manual) setSetari(`Backup in cloud reusit la ${new Date().toLocaleTimeString('ro-RO')}. Retete: ${istoric.length}.`);
+  } catch (err) {
     bkpEroare = true;
+    if (manual) setSetari('Backup in cloud esuat: ' + err.message + '. Verifica internetul si incearca din nou.');
   }
   arataRandBkp();
 }
@@ -869,9 +874,9 @@ function aplicaImport(date) {
 
 $('#restCloud').onclick = async () => {
   const manual = $('#codCloud').value.trim();
-  if (manual && !/^[a-z0-9]{24,64}$/.test(manual)) { setStare('Codul de backup nu e valid.'); return; }
+  if (manual && !/^[a-z0-9]{24,64}$/.test(manual)) { setSetari('Codul de backup nu e valid. Trebuie sa aiba 24-64 de caractere, litere mici si cifre.'); return; }
   if (manual) localStorage.setItem(TOKEN, manual);
-  setStare('Restaurez din cloud...');
+  setSetari('Restaurez din cloud...');
   try {
     const r = await fetch(`${PROXY_IMPLICIT}/backup?token=${encodeURIComponent(codBackup())}`);
     if (r.status === 404) throw new Error('nu exista backup pentru acest cod');
@@ -879,11 +884,13 @@ $('#restCloud').onclick = async () => {
     const n = aplicaImport(JSON.parse(await r.text()));
     $('#codCloud').value = '';
     arataSetari();
-    setStare(`Restaurat din cloud: ${n} retete noi.`);
+    arataStatistici();
+    setSetari(`Restaurare reusita: ${n} retete noi adaugate. Total retete: ${istoric.length}.`);
   } catch (err) {
-    setStare('Restaurare esuata: ' + err.message);
+    setSetari('Restaurare esuata: ' + err.message + '.');
   }
 };
+$('#bkpAcum').onclick = () => trimiteBackup(true);
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && bkpTmr) trimiteBackup();
